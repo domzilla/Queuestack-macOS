@@ -3,10 +3,11 @@ id: '260301-1TGZ7KH'
 title: Sidebar group expansion state is shared across all windows
 author: Dominic Rodemer
 created_at: '2026-03-01T16:38:55.121887Z'
-status: open
+status: closed
 labels:
 - bug
 ---
+
 
 ## Problem
 

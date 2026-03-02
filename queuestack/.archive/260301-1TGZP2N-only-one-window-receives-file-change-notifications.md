@@ -3,10 +3,11 @@ id: '260301-1TGZP2N'
 title: Only one window receives file change notifications
 author: Dominic Rodemer
 created_at: '2026-03-01T16:38:55.757785Z'
-status: open
+status: closed
 labels:
 - bug
 ---
+
 
 ## Problem
 
