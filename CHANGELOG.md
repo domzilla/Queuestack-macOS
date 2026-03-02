@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-03-02
+
 ### Added
 - Markdown syntax highlighting in the item body editor
 - Blockquote (`>`) syntax highlighting with italic font in the markdown editor
@@ -24,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix sidebar group expansion state synchronizing across all windows; expansion is now tracked per-window in the outline view coordinator with UserDefaults persistence
 - Fix only one window receiving file change notifications; replace single FSEventWatcher with ref-counted per-project watchers so all windows get updates for their selected project
 - Prevent sidebar data loss on decode failure; no longer overwrites persisted UserDefaults with empty array when JSON decoding fails
+- Alert user when sidebar JSON decoding fails on launch
 
 ## [1.0.1] - 2026-02-20
 
