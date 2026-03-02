@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Batch markdown highlighter attribute changes in `beginEditing`/`endEditing` to reduce redundant layout passes
 - Fix sidebar group expansion state synchronizing across all windows; expansion is now tracked per-window in the outline view coordinator with UserDefaults persistence
 - Fix only one window receiving file change notifications; replace single FSEventWatcher with ref-counted per-project watchers so all windows get updates for their selected project
+- Prevent sidebar data loss on decode failure; no longer overwrites persisted UserDefaults with empty array when JSON decoding fails
 
 ## [1.0.1] - 2026-02-20
 

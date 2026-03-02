@@ -6,6 +6,7 @@
 //  Copyright © 2026 Dominic Rodemer. All rights reserved.
 //
 
+import DZFoundation
 import Foundation
 import SwiftUI
 
@@ -43,7 +44,8 @@ final class ProjectManager {
             // Validate projects still exist
             self.validateProjects()
         } catch {
-            self.sidebarTree = []
+            DZErrorLog(error)
+            // Keep persisted data intact — do not overwrite with empty array
         }
     }
 
