@@ -22,6 +22,9 @@ final class ProjectManager {
         }
     }
 
+    /// Error from loading the sidebar tree (shown to user on launch)
+    var loadError: (any Error)?
+
     // MARK: - Initialization
 
     init() {
@@ -45,6 +48,7 @@ final class ProjectManager {
             self.validateProjects()
         } catch {
             DZErrorLog(error)
+            self.loadError = error
             // Keep persisted data intact — do not overwrite with empty array
         }
     }

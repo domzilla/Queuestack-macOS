@@ -20,6 +20,7 @@ struct ProjectSidebar: View {
     @State private var pendingProjectID: UUID?
     @State private var showingProjectError = false
     @State private var projectErrorMessage = ""
+    @State private var showingLoadError = false
 
     private var showSearchResults: Bool {
         !self.windowState.globalSearchQuery.trimmingCharacters(in: .whitespaces).isEmpty
@@ -46,6 +47,22 @@ struct ProjectSidebar: View {
                 Button(String(localized: "OK", comment: "OK button"), role: .cancel) {}
             } message: {
                 Text(self.projectErrorMessage)
+            }
+            .alert(
+                String(localized: "Failed to Load Sidebar", comment: "Sidebar load error alert title"),
+                isPresented: self.$showingLoadError
+            ) {
+                Button(String(localized: "OK", comment: "OK button"), role: .cancel) {}
+            } message: {
+                Text(String(
+                    localized: "The sidebar data could not be read. Your projects are safe, but you may need to re-add them.",
+                    comment: "Sidebar load error alert message"
+                ))
+            }
+            .onAppear {
+                if self.windowState.services.projects.loadError != nil {
+                    self.showingLoadError = true
+                }
             }
             .onChange(of: self.windowState.selectedProjectID) { oldValue, newValue in
                 DZLog("ProjectSidebar onChange: \(String(describing: oldValue)) -> \(String(describing: newValue))")
