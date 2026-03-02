@@ -107,10 +107,6 @@ final class ProjectManager {
         }
     }
 
-    func setGroupExpanded(_ expanded: Bool, forGroupWithID groupID: UUID) {
-        self.sidebarTree.setExpanded(expanded, forGroupWithID: groupID)
-    }
-
     /// Move a node to a new location (handles circular group prevention)
     /// Returns true if the move was successful
     @discardableResult

@@ -15,9 +15,11 @@ import Foundation
 final class ProjectStateManager {
     private var states: [UUID: ProjectState] = [:]
     private let service: Service
-    private let watcher = FSEventWatcher()
 
-    private var watchedProjectID: UUID?
+    /// Per-project file watchers with reference counting.
+    /// Multiple windows viewing the same project share a single watcher.
+    private var watchers: [UUID: FSEventWatcher] = [:]
+    private var watcherRefCounts: [UUID: Int] = [:]
 
     init(service: Service) {
         self.service = service
@@ -37,35 +39,56 @@ final class ProjectStateManager {
     /// Remove cached state for a project
     func removeState(for projectID: UUID) {
         self.states.removeValue(forKey: projectID)
-        if self.watchedProjectID == projectID {
-            self.watcher.stop()
-            self.watchedProjectID = nil
-        }
+        // Force-stop watcher regardless of ref count (project is being removed)
+        self.watchers[projectID]?.stop()
+        self.watchers.removeValue(forKey: projectID)
+        self.watcherRefCounts.removeValue(forKey: projectID)
     }
 
-    /// Start watching a project for file changes
+    /// Start watching a project for file changes.
+    /// Multiple callers can watch the same project; a single FSEventWatcher
+    /// is shared and released when the last caller stops watching.
     func startWatching(project: Project) {
-        // Don't restart if already watching this project
-        if self.watchedProjectID == project.id, self.watcher.isWatching {
+        let id = project.id
+        let currentCount = self.watcherRefCounts[id, default: 0]
+        self.watcherRefCounts[id] = currentCount + 1
+
+        // If already watching this project, just increment ref count
+        if self.watchers[id] != nil {
+            DZLog("startWatching: incremented ref count for \(project.name) to \(currentCount + 1)")
             return
         }
 
-        self.watchedProjectID = project.id
+        // Create new watcher for this project
+        let watcher = FSEventWatcher()
+        self.watchers[id] = watcher
 
-        self.watcher.start(path: project.stackURL) { [weak self] changedPaths in
+        watcher.start(path: project.stackURL) { [weak self] changedPaths in
             guard let self else { return }
-            Task { @MainActor in
-                DZLog("File change detected for \(changedPaths.count) file(s)")
-                if let state = self.states[project.id] {
-                    state.refreshItems(at: changedPaths)
-                }
+            DZLog("File change detected for \(changedPaths.count) file(s)")
+            if let state = self.states[id] {
+                state.refreshItems(at: changedPaths)
             }
         }
     }
 
-    /// Stop watching current project
-    func stopWatching() {
-        self.watcher.stop()
-        self.watchedProjectID = nil
+    /// Stop watching a project for file changes.
+    /// Decrements the reference count; the watcher is stopped only when
+    /// no more callers are watching.
+    func stopWatching(projectID: UUID) {
+        guard let currentCount = self.watcherRefCounts[projectID], currentCount > 0 else {
+            return
+        }
+
+        let newCount = currentCount - 1
+        if newCount == 0 {
+            self.watcherRefCounts.removeValue(forKey: projectID)
+            self.watchers[projectID]?.stop()
+            self.watchers.removeValue(forKey: projectID)
+            DZLog("stopWatching: stopped watcher for project \(projectID)")
+        } else {
+            self.watcherRefCounts[projectID] = newCount
+            DZLog("stopWatching: decremented ref count for project \(projectID) to \(newCount)")
+        }
     }
 }

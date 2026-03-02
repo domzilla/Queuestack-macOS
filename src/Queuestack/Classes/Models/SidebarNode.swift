@@ -128,21 +128,6 @@ extension [SidebarNode] {
         }
     }
 
-    /// Update expansion state of a group
-    mutating func setExpanded(_ expanded: Bool, forGroupWithID groupID: UUID) {
-        for i in self.indices {
-            if case var .group(group) = self[i] {
-                if group.id == groupID {
-                    group.isExpanded = expanded
-                    self[i] = .group(group)
-                    return
-                }
-                group.children.setExpanded(expanded, forGroupWithID: groupID)
-                self[i] = .group(group)
-            }
-        }
-    }
-
     /// Find the parent group ID of a node (nil if at root)
     func findParentID(of nodeID: UUID) -> UUID? {
         for node in self {

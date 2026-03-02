@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Fix scroll flicker when typing space in the body editor caused by deferred text layout recalculation after markdown highlighting font-attribute changes; force synchronous layout via `ensureLayout` before propagating text to SwiftUI
 - Batch markdown highlighter attribute changes in `beginEditing`/`endEditing` to reduce redundant layout passes
+- Fix sidebar group expansion state synchronizing across all windows; expansion is now tracked per-window in the outline view coordinator with UserDefaults persistence
+- Fix only one window receiving file change notifications; replace single FSEventWatcher with ref-counted per-project watchers so all windows get updates for their selected project
 
 ## [1.0.1] - 2026-02-20
 

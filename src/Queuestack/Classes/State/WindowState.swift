@@ -75,6 +75,10 @@ final class WindowState {
     /// Item to select after project change (for navigation from global search)
     private var pendingItemID: String?
 
+    /// The project ID this window is currently watching (for ref-counted cleanup).
+    /// Marked nonisolated(unsafe) to allow cleanup in deinit.
+    private nonisolated(unsafe) var watchedProjectID: UUID?
+
     struct GlobalSearchResult: Identifiable {
         let id = UUID()
         let project: Project
@@ -85,6 +89,14 @@ final class WindowState {
 
     init(services: AppServices) {
         self.services = services
+    }
+
+    deinit {
+        if let watchedID = self.watchedProjectID {
+            MainActor.assumeIsolated {
+                self.services.projectState.stopWatching(projectID: watchedID)
+            }
+        }
     }
 
     // MARK: - Computed Properties
@@ -199,10 +211,17 @@ final class WindowState {
             self.selectedItemID = nil
         }
 
+        // Stop watching previous project for this window
+        if let oldID = self.watchedProjectID {
+            self.services.projectState.stopWatching(projectID: oldID)
+            self.watchedProjectID = nil
+        }
+
         // Start watching new project
         if let project = self.selectedProject {
             DZLog("Selected project: \(project.name) at \(project.path.path)")
             self.services.projectState.startWatching(project: project)
+            self.watchedProjectID = project.id
 
             // Always reload items to ensure fresh data (external tools may have modified files)
             let state = self.services.projectState.state(for: project)
@@ -213,7 +232,6 @@ final class WindowState {
             }
         } else {
             DZLog("No project selected")
-            self.services.projectState.stopWatching()
         }
     }
 

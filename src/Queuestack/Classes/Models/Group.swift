@@ -15,17 +15,14 @@ struct Group: Identifiable, Hashable, Codable {
     let id: UUID
     var name: String
     var children: [SidebarNode]
-    var isExpanded: Bool
 
     init(
         id: UUID = UUID(),
         name: String,
-        children: [SidebarNode] = [],
-        isExpanded: Bool = true
+        children: [SidebarNode] = []
     ) {
         self.id = id
         self.name = name
         self.children = children
-        self.isExpanded = isExpanded
     }
 }

@@ -83,6 +83,7 @@ struct SidebarOutlineView: NSViewRepresentable {
 
         scrollView.documentView = outlineView
         context.coordinator.outlineView = outlineView
+        context.coordinator.initializeExpansionState()
 
         return scrollView
     }
@@ -133,6 +134,11 @@ extension SidebarOutlineView {
 
         private var isUpdatingSelection = false
         private var clickedNode: SidebarNode?
+
+        /// Per-window expansion state (not shared across windows)
+        private var expandedGroupIDs: Set<UUID> = []
+        /// Tracks which groups have been seen (for detecting new groups)
+        private var knownGroupIDs: Set<UUID> = []
 
         init(
             projects: ProjectManager,
@@ -258,18 +264,16 @@ extension SidebarOutlineView {
             guard
                 let node = notification.userInfo?["NSObject"] as? SidebarNode,
                 let group = node.group else { return }
-            Task { @MainActor in
-                self.projects.setGroupExpanded(true, forGroupWithID: group.id)
-            }
+            self.expandedGroupIDs.insert(group.id)
+            self.persistExpansionState()
         }
 
         func outlineViewItemDidCollapse(_ notification: Notification) {
             guard
                 let node = notification.userInfo?["NSObject"] as? SidebarNode,
                 let group = node.group else { return }
-            Task { @MainActor in
-                self.projects.setGroupExpanded(false, forGroupWithID: group.id)
-            }
+            self.expandedGroupIDs.remove(group.id)
+            self.persistExpansionState()
         }
 
         // MARK: - Drag Source
@@ -457,15 +461,38 @@ extension SidebarOutlineView {
 
         // MARK: - Helpers
 
+        // MARK: - Expansion State
+
+        /// Load persisted expansion state from UserDefaults (called once from makeNSView)
+        func initializeExpansionState() {
+            if let strings = UserDefaults.standard.stringArray(forKey: Keys.expandedGroupIDs) {
+                self.expandedGroupIDs = Set(strings.compactMap { UUID(uuidString: $0) })
+            } else {
+                // First launch: default all groups to expanded
+                self.expandedGroupIDs = self.collectGroupIDs(from: self.projects.sidebarTree)
+            }
+            self.knownGroupIDs = self.collectGroupIDs(from: self.projects.sidebarTree)
+        }
+
         func restoreExpansionState() {
             guard let outlineView else { return }
+
+            // Detect new groups and default them to expanded
+            let currentGroupIDs = self.collectGroupIDs(from: self.projects.sidebarTree)
+            let newGroupIDs = currentGroupIDs.subtracting(self.knownGroupIDs)
+            self.expandedGroupIDs.formUnion(newGroupIDs)
+            self.knownGroupIDs = currentGroupIDs
+
+            // Clean up deleted groups
+            self.expandedGroupIDs.formIntersection(currentGroupIDs)
+
             self.restoreExpansion(for: self.projects.sidebarTree, in: outlineView)
         }
 
         private func restoreExpansion(for nodes: [SidebarNode], in outlineView: NSOutlineView) {
             for node in nodes {
                 if case let .group(group) = node {
-                    if group.isExpanded {
+                    if self.expandedGroupIDs.contains(group.id) {
                         outlineView.expandItem(node)
                     } else {
                         outlineView.collapseItem(node)
@@ -473,6 +500,26 @@ extension SidebarOutlineView {
                     self.restoreExpansion(for: group.children, in: outlineView)
                 }
             }
+        }
+
+        private func collectGroupIDs(from nodes: [SidebarNode]) -> Set<UUID> {
+            var ids = Set<UUID>()
+            for node in nodes {
+                if case let .group(group) = node {
+                    ids.insert(group.id)
+                    ids.formUnion(self.collectGroupIDs(from: group.children))
+                }
+            }
+            return ids
+        }
+
+        private func persistExpansionState() {
+            let strings = self.expandedGroupIDs.map(\.uuidString)
+            UserDefaults.standard.set(strings, forKey: Keys.expandedGroupIDs)
+        }
+
+        private enum Keys {
+            static let expandedGroupIDs = "expandedGroupIDs"
         }
 
         func syncSelection() {
