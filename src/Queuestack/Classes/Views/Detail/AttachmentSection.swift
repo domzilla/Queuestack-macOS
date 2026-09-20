@@ -28,6 +28,7 @@ struct AttachmentSection: View {
                 Text(String(localized: "No attachments", comment: "Empty attachments placeholder"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("AttachmentSection.emptyLabel")
             } else {
                 AttachmentTableView(
                     attachments: self.item.attachments,
@@ -48,12 +49,15 @@ struct AttachmentSection: View {
                 String(localized: "https://example.com", comment: "URL placeholder"),
                 text: self.$urlText
             )
+            .accessibilityIdentifier("AttachmentSection.urlTextField")
             Button(String(localized: "Cancel", comment: "Cancel button"), role: .cancel) {
                 self.urlText = ""
             }
+            .accessibilityIdentifier("AttachmentSection.urlAlertCancelButton")
             Button(String(localized: "Add", comment: "Add button")) {
                 self.addURL()
             }
+            .accessibilityIdentifier("AttachmentSection.urlAlertAddButton")
         } message: {
             Text(String(localized: "Enter a URL to attach", comment: "Add URL alert message"))
         }
@@ -62,6 +66,7 @@ struct AttachmentSection: View {
             isPresented: self.$showingAttachmentError
         ) {
             Button(String(localized: "OK", comment: "OK button"), role: .cancel) {}
+                .accessibilityIdentifier("AttachmentSection.attachmentErrorOKButton")
         } message: {
             Text(self.attachmentErrorMessage)
         }
@@ -83,6 +88,7 @@ struct AttachmentSection: View {
                         Text(String(localized: "Add File...", comment: "Add file attachment menu item"))
                     }
                 }
+                .accessibilityIdentifier("AttachmentSection.addFileButton")
 
                 Button {
                     self.showingURLAlert = true
@@ -92,6 +98,7 @@ struct AttachmentSection: View {
                         Text(String(localized: "Add URL...", comment: "Add URL attachment menu item"))
                     }
                 }
+                .accessibilityIdentifier("AttachmentSection.addURLButton")
             } label: {
                 Image(systemName: "plus.circle")
                     .foregroundStyle(.secondary)
@@ -100,6 +107,13 @@ struct AttachmentSection: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .disabled(self.isProcessing)
+            .accessibilityLabel(Text(
+                "Add attachment",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the menu that adds a file or URL attachment"
+            ))
+            .accessibilityIdentifier("AttachmentSection.addMenu")
         }
     }
 

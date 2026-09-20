@@ -44,6 +44,13 @@ struct GlobalSearchResultsList: View {
         .labelsHidden()
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
+        .accessibilityLabel(Text(
+            "Search scope",
+            tableName: "Accessibility",
+            bundle: .main,
+            comment: "Accessibility label for the picker that limits global search to open, closed or template items"
+        ))
+        .accessibilityIdentifier("GlobalSearchResultsList.scopePicker")
     }
 
     // MARK: - Loading State
@@ -52,6 +59,7 @@ struct GlobalSearchResultsList: View {
         HStack(spacing: 8) {
             ProgressView()
                 .controlSize(.small)
+                .accessibilityIdentifier("GlobalSearchResultsList.searchingProgressView")
             Text("Searching...", comment: "Global search loading indicator")
                 .foregroundStyle(.secondary)
         }
@@ -66,8 +74,10 @@ struct GlobalSearchResultsList: View {
             Image(systemName: "magnifyingglass")
                 .font(.title2)
                 .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
             Text("No results", comment: "Global search no results message")
                 .foregroundStyle(.secondary)
+                .accessibilityIdentifier("GlobalSearchResultsList.noResultsLabel")
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .padding(.vertical, 20)
@@ -82,6 +92,7 @@ struct GlobalSearchResultsList: View {
             }
         } header: {
             Text(result.project.name)
+                .accessibilityIdentifier("GlobalSearchResultsList.projectSectionHeader")
         }
     }
 
@@ -94,6 +105,7 @@ struct GlobalSearchResultsList: View {
                 .truncationMode(.tail)
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("GlobalSearchResultsList.itemRowButton")
     }
 
     // MARK: - Actions

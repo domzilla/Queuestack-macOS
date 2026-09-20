@@ -38,11 +38,25 @@ struct CategoryPicker: View {
                     text: self.$newCategoryText
                 )
                 .textFieldStyle(.roundedBorder)
+                .accessibilityLabel(Text(
+                    "New category",
+                    tableName: "Accessibility",
+                    bundle: .main,
+                    comment: "Accessibility label for the field that names a new category"
+                ))
+                .accessibilityIdentifier("CategoryPicker.newCategoryField")
 
                 Button(String(localized: "Add", comment: "Add category button")) {
                     self.onAddCategory?()
                 }
                 .disabled(self.newCategoryText.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityLabel(Text(
+                    "Add category",
+                    tableName: "Accessibility",
+                    bundle: .main,
+                    comment: "Accessibility label for the button that adds the typed category"
+                ))
+                .accessibilityIdentifier("CategoryPicker.addCategoryButton")
             }
         } else {
             TextField(
@@ -50,6 +64,13 @@ struct CategoryPicker: View {
                 text: self.$newCategoryText
             )
             .textFieldStyle(.roundedBorder)
+            .accessibilityLabel(Text(
+                "New category",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the field that names a new category"
+            ))
+            .accessibilityIdentifier("CategoryPicker.newCategoryField")
             .onChange(of: self.newCategoryText) { _, newValue in
                 if !newValue.isEmpty {
                     self.selectedCategory = nil
@@ -77,6 +98,8 @@ struct CategoryPicker: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityIdentifier("CategoryPicker.categoryOptionButton")
     }
 }
 

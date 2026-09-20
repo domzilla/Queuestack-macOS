@@ -31,11 +31,19 @@ struct ItemRow: View {
             Text(self.item.title)
                 .font(.body)
                 .lineLimit(1)
+                .accessibilityIdentifier("ItemRow.titleLabel")
             Spacer(minLength: 0)
             if !self.item.attachments.isEmpty {
                 Image(systemName: "paperclip")
                     .foregroundStyle(.secondary)
                     .font(.caption)
+                    .accessibilityLabel(Text(
+                        "Has attachments",
+                        tableName: "Accessibility",
+                        bundle: .main,
+                        comment: "Accessibility label for the paperclip shown on items that have attachments"
+                    ))
+                    .accessibilityIdentifier("ItemRow.attachmentIndicator")
             }
         }
     }
@@ -62,6 +70,7 @@ struct ItemRow: View {
                 RoundedRectangle(cornerRadius: 4)
                     .strokeBorder(.secondary.opacity(0.5))
             )
+            .accessibilityIdentifier("ItemRow.categoryPill")
     }
 
     private func labelPill(_ text: String) -> some View {
@@ -71,6 +80,7 @@ struct ItemRow: View {
             .padding(.vertical, 2)
             .background(Color.deterministic(from: text).opacity(0.75))
             .clipShape(RoundedRectangle(cornerRadius: 4))
+            .accessibilityIdentifier("ItemRow.labelPill")
     }
 }
 

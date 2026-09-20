@@ -28,12 +28,26 @@ struct AddGroupSheet: View {
             )
             .textFieldStyle(.roundedBorder)
             .focused(self.$isNameFocused)
+            .accessibilityLabel(Text(
+                "Group name",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the field that names the new group"
+            ))
+            .accessibilityIdentifier("AddGroupSheet.groupNameField")
 
             HStack {
                 Button(String(localized: "Cancel", comment: "Cancel button")) {
                     self.dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
+                .accessibilityLabel(Text(
+                    "Cancel",
+                    tableName: "Accessibility",
+                    bundle: .main,
+                    comment: "Accessibility label for the Cancel button"
+                ))
+                .accessibilityIdentifier("AddGroupSheet.cancelButton")
 
                 Spacer()
 
@@ -42,6 +56,13 @@ struct AddGroupSheet: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(self.groupName.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityLabel(Text(
+                    "Create",
+                    tableName: "Accessibility",
+                    bundle: .main,
+                    comment: "Accessibility label for the button that creates the item or group"
+                ))
+                .accessibilityIdentifier("AddGroupSheet.createButton")
             }
         }
         .padding()

@@ -24,6 +24,7 @@ struct ItemTable: View {
         }
         .listStyle(.inset)
         .alternatingRowBackgrounds(.disabled)
+        .accessibilityIdentifier("ItemTable.itemList")
         .contextMenu(forSelectionType: String.self) { selectedIDs in
             if
                 let itemID = selectedIDs.first,
@@ -39,7 +40,11 @@ struct ItemTable: View {
             String(localized: "Delete Item", comment: "Delete confirmation title"),
             isPresented: Binding(
                 get: { self.itemToDelete != nil },
-                set: { if !$0 { self.itemToDelete = nil } }
+                set: {
+                    if !$0 {
+                        self.itemToDelete = nil
+                    }
+                }
             ),
             titleVisibility: .visible
         ) {
@@ -48,9 +53,11 @@ struct ItemTable: View {
                     self.deleteItem(item)
                 }
             }
+            .accessibilityIdentifier("ItemTable.confirmDeleteButton")
             Button(String(localized: "Cancel", comment: "Cancel button"), role: .cancel) {
                 self.itemToDelete = nil
             }
+            .accessibilityIdentifier("ItemTable.cancelDeleteButton")
         } message: {
             Text(String(
                 localized: "Are you sure you want to delete this item? This action cannot be undone.",
@@ -102,6 +109,7 @@ struct ItemTable: View {
                     systemImage: "pencil"
                 )
             }
+            .accessibilityIdentifier("ItemTable.editItemButton")
         }
 
         // Close/Reopen
@@ -116,6 +124,7 @@ struct ItemTable: View {
                     systemImage: "archivebox"
                 )
             }
+            .accessibilityIdentifier("ItemTable.closeItemButton")
         } else if item.status == .closed {
             Button {
                 Task {
@@ -127,6 +136,7 @@ struct ItemTable: View {
                     systemImage: "arrow.uturn.backward"
                 )
             }
+            .accessibilityIdentifier("ItemTable.reopenItemButton")
         }
 
         Divider()
@@ -142,6 +152,7 @@ struct ItemTable: View {
                 systemImage: "folder"
             )
         }
+        .accessibilityIdentifier("ItemTable.showInFinderButton")
 
         Divider()
 
@@ -154,6 +165,7 @@ struct ItemTable: View {
                 systemImage: "trash"
             )
         }
+        .accessibilityIdentifier("ItemTable.deleteItemButton")
     }
 }
 

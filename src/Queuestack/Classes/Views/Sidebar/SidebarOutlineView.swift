@@ -35,6 +35,12 @@ struct SidebarOutlineView: NSViewRepresentable {
         outlineView.indentationPerLevel = 14
         outlineView.allowsMultipleSelection = false
         outlineView.allowsEmptySelection = true
+        outlineView.setAccessibilityLabel(NSLocalizedString(
+            "Projects",
+            tableName: "Accessibility",
+            comment: "Accessibility label for the sidebar list of project groups and projects"
+        ))
+        outlineView.setAccessibilityIdentifier("SidebarOutlineView.outlineView")
 
         let column = NSTableColumn(identifier: Self.columnIdentifier)
         column.isEditable = true
@@ -59,6 +65,7 @@ struct SidebarOutlineView: NSViewRepresentable {
             keyEquivalent: ""
         )
         revealItem.target = context.coordinator
+        revealItem.setAccessibilityIdentifier("SidebarOutlineView.revealInFinderItem")
         menu.addItem(revealItem)
 
         menu.addItem(NSMenuItem.separator())
@@ -69,6 +76,7 @@ struct SidebarOutlineView: NSViewRepresentable {
             keyEquivalent: ""
         )
         renameItem.target = context.coordinator
+        renameItem.setAccessibilityIdentifier("SidebarOutlineView.renameItem")
         menu.addItem(renameItem)
 
         let removeItem = NSMenuItem(
@@ -77,6 +85,7 @@ struct SidebarOutlineView: NSViewRepresentable {
             keyEquivalent: ""
         )
         removeItem.target = context.coordinator
+        removeItem.setAccessibilityIdentifier("SidebarOutlineView.removeItem")
         menu.addItem(removeItem)
 
         outlineView.menu = menu
@@ -204,6 +213,7 @@ extension SidebarOutlineView {
                 imageView.translatesAutoresizingMaskIntoConstraints = false
                 cellView.addSubview(imageView)
                 cellView.imageView = imageView
+                imageView.setAccessibilityElement(false)
 
                 let textField = NSTextField()
                 textField.translatesAutoresizingMaskIntoConstraints = false
@@ -214,6 +224,7 @@ extension SidebarOutlineView {
                 textField.delegate = self
                 cellView.addSubview(textField)
                 cellView.textField = textField
+                textField.setAccessibilityIdentifier("SidebarOutlineView.cellTextField")
 
                 NSLayoutConstraint.activate([
                     imageView.leadingAnchor.constraint(equalTo: cellView.leadingAnchor),
@@ -373,7 +384,9 @@ extension SidebarOutlineView {
                     }
                     addedAny = true
                 }
-                if addedAny { return true }
+                if addedAny {
+                    return true
+                }
             }
 
             return false
@@ -524,7 +537,7 @@ extension SidebarOutlineView {
 
         func syncSelection() {
             guard let outlineView, let targetID = self.selectedProjectID else {
-                outlineView?.deselectAll(nil)
+                self.outlineView?.deselectAll(nil)
                 return
             }
 

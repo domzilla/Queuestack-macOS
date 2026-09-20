@@ -1,0 +1,80 @@
+/* Accessibility label for the menu that adds a file or URL attachment */
+"Add attachment" = "Add attachment";
+
+/* Accessibility label for the button that adds the typed category */
+"Add category" = "Add category";
+
+/* Accessibility label for the button that adds the typed label */
+"Add label" = "Add label";
+
+/* Accessibility label for the sidebar menu that adds a project or a group */
+"Add project or group" = "Add project or group";
+
+/* Accessibility label for the list of attachments of an item */
+"Attachments" = "Attachments";
+
+/* Accessibility label for the markdown editor holding the item body */
+"Body" = "Body";
+
+/* Accessibility label for the Cancel button */
+"Cancel" = "Cancel";
+
+/* Accessibility label for the menu that filters the item list by category */
+"Category filter" = "Category filter";
+
+/* Accessibility label for the button that clears the search field */
+"Clear search" = "Clear search";
+
+/* Accessibility label for the button that closes the displayed item */
+"Close item" = "Close item";
+
+/* Accessibility label for the button that copies the item ID to the clipboard */
+"Copy ID" = "Copy ID";
+
+/* Accessibility label for the button that creates the item or group */
+"Create" = "Create";
+
+/* Accessibility label for the button that discards unsaved body changes */
+"Discard changes" = "Discard changes";
+
+/* Accessibility label for the field that names the new group */
+"Group name" = "Group name";
+
+/* Accessibility label for the paperclip shown on items that have attachments */
+"Has attachments" = "Has attachments";
+
+/* Accessibility label for the picker that switches between open, closed and template items */
+"Item filter" = "Item filter";
+
+/* Accessibility label for the field that names a new category */
+"New category" = "New category";
+
+/* Accessibility label for the toolbar button that creates a new item */
+"New item" = "New item";
+
+/* Accessibility label for the field that names a new label */
+"New label" = "New label";
+
+/* Accessibility label for the sidebar list of project groups and projects */
+"Projects" = "Projects";
+
+/* Accessibility label for the button that previews an attachment with Quick Look */
+"Quick Look" = "Quick Look";
+
+/* Accessibility label for the button that reopens the displayed item */
+"Reopen item" = "Reopen item";
+
+/* Accessibility label for the button that saves the item changes */
+"Save" = "Save";
+
+/* Accessibility label for the field that searches items in the selected project */
+"Search items" = "Search items";
+
+/* Accessibility label for the picker that limits global search to open, closed or template items */
+"Search scope" = "Search scope";
+
+/* Accessibility label for the field that holds the item title */
+"Title" = "Title";
+
+/* Accessibility label for the dot that marks unsaved body changes */
+"Unsaved changes" = "Unsaved changes";

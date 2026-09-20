@@ -29,12 +29,15 @@ struct UnsavedChangesAlertModifier: ViewModifier {
                 Button(String(localized: "Save", comment: "Save button")) {
                     self.onAction(.save)
                 }
+                .accessibilityIdentifier("UnsavedChangesAlertModifier.saveButton")
                 Button(String(localized: "Discard", comment: "Discard button"), role: .destructive) {
                     self.onAction(.discard)
                 }
+                .accessibilityIdentifier("UnsavedChangesAlertModifier.discardButton")
                 Button(String(localized: "Cancel", comment: "Cancel button"), role: .cancel) {
                     self.onAction(.cancel)
                 }
+                .accessibilityIdentifier("UnsavedChangesAlertModifier.cancelButton")
             } message: {
                 Text(String(
                     localized: "Do you want to save your changes?",

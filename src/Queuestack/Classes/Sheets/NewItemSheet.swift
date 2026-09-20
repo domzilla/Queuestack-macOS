@@ -41,6 +41,13 @@ struct NewItemSheet: View {
                 )
                 .textFieldStyle(.roundedBorder)
                 .focused(self.$isTitleFocused)
+                .accessibilityLabel(Text(
+                    "Title",
+                    tableName: "Accessibility",
+                    bundle: .main,
+                    comment: "Accessibility label for the field that holds the item title"
+                ))
+                .accessibilityIdentifier("NewItemSheet.titleField")
             }
 
             // Labels section
@@ -67,6 +74,7 @@ struct NewItemSheet: View {
                 Text(errorMessage)
                     .foregroundStyle(.red)
                     .font(.caption)
+                    .accessibilityIdentifier("NewItemSheet.errorLabel")
             }
 
             HStack {
@@ -74,6 +82,13 @@ struct NewItemSheet: View {
                     self.dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
+                .accessibilityLabel(Text(
+                    "Cancel",
+                    tableName: "Accessibility",
+                    bundle: .main,
+                    comment: "Accessibility label for the Cancel button"
+                ))
+                .accessibilityIdentifier("NewItemSheet.cancelButton")
 
                 Spacer()
 
@@ -82,6 +97,13 @@ struct NewItemSheet: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(self.title.trimmingCharacters(in: .whitespaces).isEmpty || self.isCreating)
+                .accessibilityLabel(Text(
+                    "Create",
+                    tableName: "Accessibility",
+                    bundle: .main,
+                    comment: "Accessibility label for the button that creates the item or group"
+                ))
+                .accessibilityIdentifier("NewItemSheet.createButton")
             }
         }
         .padding()
@@ -106,6 +128,7 @@ struct NewItemSheet: View {
             Text(String(localized: "No labels yet", comment: "No labels placeholder"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .accessibilityIdentifier("NewItemSheet.noLabelsLabel")
         } else {
             FlowLayout(spacing: 4) {
                 ForEach(existingLabels) { label in
@@ -125,11 +148,25 @@ struct NewItemSheet: View {
                 text: self.$newLabelText
             )
             .textFieldStyle(.roundedBorder)
+            .accessibilityLabel(Text(
+                "New label",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the field that names a new label"
+            ))
+            .accessibilityIdentifier("NewItemSheet.newLabelField")
 
             Button(String(localized: "Add", comment: "Add label button")) {
                 self.addNewLabel()
             }
             .disabled(self.newLabelText.trimmingCharacters(in: .whitespaces).isEmpty)
+            .accessibilityLabel(Text(
+                "Add label",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the button that adds the typed label"
+            ))
+            .accessibilityIdentifier("NewItemSheet.addLabelButton")
         }
     }
 

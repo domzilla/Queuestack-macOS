@@ -28,6 +28,13 @@ struct ItemBody: View {
                         Circle()
                             .fill(.orange)
                             .frame(width: 6, height: 6)
+                            .accessibilityLabel(Text(
+                                "Unsaved changes",
+                                tableName: "Accessibility",
+                                bundle: .main,
+                                comment: "Accessibility label for the dot that marks unsaved body changes"
+                            ))
+                            .accessibilityIdentifier("ItemBody.unsavedChangesIndicator")
 
                         Button {
                             self.windowState.discardBodyChanges()
@@ -43,6 +50,13 @@ struct ItemBody: View {
                             RoundedRectangle(cornerRadius: 4)
                                 .stroke(.orange, lineWidth: 1)
                         )
+                        .accessibilityLabel(Text(
+                            "Discard changes",
+                            tableName: "Accessibility",
+                            bundle: .main,
+                            comment: "Accessibility label for the button that discards unsaved body changes"
+                        ))
+                        .accessibilityIdentifier("ItemBody.discardButton")
                     }
                 }
             }

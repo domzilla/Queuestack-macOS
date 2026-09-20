@@ -30,6 +30,7 @@ final class AttachmentCellView: NSTableCellView {
         textField.cell?.truncatesLastVisibleLine = true
         self.addSubview(textField)
         self.textField = textField
+        textField.setAccessibilityIdentifier("AttachmentCellView.textField")
 
         self.eyeButton.translatesAutoresizingMaskIntoConstraints = false
         self.eyeButton.bezelStyle = .accessoryBarAction
@@ -38,6 +39,12 @@ final class AttachmentCellView: NSTableCellView {
         self.eyeButton.imagePosition = .imageOnly
         self.eyeButton.contentTintColor = .secondaryLabelColor
         self.eyeButton.toolTip = String(localized: "Quick Look", comment: "Quick Look button tooltip")
+        self.eyeButton.setAccessibilityLabel(NSLocalizedString(
+            "Quick Look",
+            tableName: "Accessibility",
+            comment: "Accessibility label for the button that previews an attachment with Quick Look"
+        ))
+        self.eyeButton.setAccessibilityIdentifier("AttachmentCellView.eyeButton")
         self.addSubview(self.eyeButton)
 
         NSLayoutConstraint.activate([

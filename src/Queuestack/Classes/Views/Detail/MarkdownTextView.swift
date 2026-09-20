@@ -56,6 +56,12 @@ struct MarkdownTextView: NSViewRepresentable {
         textView.textContainerInset = NSSize(width: 4, height: 8)
         textView.textContainer?.widthTracksTextView = true
         textView.onSave = self.onSave
+        textView.setAccessibilityLabel(NSLocalizedString(
+            "Body",
+            tableName: "Accessibility",
+            comment: "Accessibility label for the markdown editor holding the item body"
+        ))
+        textView.setAccessibilityIdentifier("MarkdownTextView.textView")
 
         // Attach the markdown highlighter
         textView.textStorage?.delegate = context.coordinator.highlighter

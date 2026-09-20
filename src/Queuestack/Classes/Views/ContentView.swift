@@ -76,6 +76,13 @@ private struct WindowContent: View {
                 }
                 .disabled(self.windowState.selectedProject == nil)
                 .help(String(localized: "Create new item", comment: "Tooltip for new item button"))
+                .accessibilityLabel(Text(
+                    "New item",
+                    tableName: "Accessibility",
+                    bundle: .main,
+                    comment: "Accessibility label for the toolbar button that creates a new item"
+                ))
+                .accessibilityIdentifier("WindowContent.newItemButton")
             }
         }
         .sheet(isPresented: self.$showingNewItemSheet) {

@@ -47,9 +47,11 @@ struct ItemListView: View {
             Spacer()
             ProgressView()
                 .controlSize(.large)
+                .accessibilityIdentifier("ItemListView.loadingProgressView")
             Text(String(localized: "Loading items...", comment: "Loading indicator text"))
                 .foregroundStyle(.secondary)
                 .padding(.top, 8)
+                .accessibilityIdentifier("ItemListView.loadingLabel")
             Spacer()
         }
     }
@@ -63,6 +65,7 @@ struct ItemListView: View {
         } description: {
             Text(self.emptyStateDescription)
         }
+        .accessibilityIdentifier("ItemListView.emptyStateView")
     }
 
     private var emptyStateTitle: String {

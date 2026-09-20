@@ -34,6 +34,7 @@ struct QueuestackApp: App {
                     self.updateController.checkForUpdates()
                 }
                 .disabled(!self.updateController.canCheckForUpdates)
+                .accessibilityIdentifier("QueuestackApp.checkForUpdatesButton")
             }
 
             // Replace default "New Window" (⌘N) with ⇧⌘N
@@ -43,12 +44,14 @@ struct QueuestackApp: App {
                 }
                 .keyboardShortcut("n", modifiers: [.command])
                 .disabled(self.focusedWindowState?.selectedProject == nil)
+                .accessibilityIdentifier("QueuestackApp.newItemButton")
 
                 Button(String(localized: "New Template...", comment: "Menu item to create template")) {
                     NotificationCenter.default.post(name: .createNewTemplate, object: nil)
                 }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
                 .disabled(self.focusedWindowState?.selectedProject == nil)
+                .accessibilityIdentifier("QueuestackApp.newTemplateButton")
 
                 Divider()
 
@@ -56,6 +59,7 @@ struct QueuestackApp: App {
                     self.openWindow(id: "main")
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
+                .accessibilityIdentifier("QueuestackApp.newWindowButton")
             }
         }
     }

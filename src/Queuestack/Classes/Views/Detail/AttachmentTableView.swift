@@ -42,6 +42,12 @@ struct AttachmentTableView: NSViewRepresentable {
         tableView.allowsMultipleSelection = true
         tableView.allowsEmptySelection = true
         tableView.usesAlternatingRowBackgroundColors = false
+        tableView.setAccessibilityLabel(NSLocalizedString(
+            "Attachments",
+            tableName: "Accessibility",
+            comment: "Accessibility label for the list of attachments of an item"
+        ))
+        tableView.setAccessibilityIdentifier("AttachmentTableView.tableView")
 
         let column = NSTableColumn(identifier: Self.columnIdentifier)
         column.isEditable = false
@@ -336,6 +342,7 @@ extension AttachmentTableView {
                     keyEquivalent: ""
                 )
                 revealItem.target = self
+                revealItem.setAccessibilityIdentifier("AttachmentTableView.revealInFinderItem")
                 menu.addItem(revealItem)
             }
 
@@ -347,6 +354,7 @@ extension AttachmentTableView {
                 keyEquivalent: ""
             )
             copyItem.target = self
+            copyItem.setAccessibilityIdentifier("AttachmentTableView.copyPathItem")
             menu.addItem(copyItem)
 
             menu.addItem(NSMenuItem.separator())
@@ -367,6 +375,7 @@ extension AttachmentTableView {
                 keyEquivalent: ""
             )
             deleteItem.target = self
+            deleteItem.setAccessibilityIdentifier("AttachmentTableView.deleteItem")
             menu.addItem(deleteItem)
         }
 

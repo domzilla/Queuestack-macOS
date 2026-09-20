@@ -28,6 +28,8 @@ struct LabelToggleButton: View {
             .clipShape(RoundedRectangle(cornerRadius: 4))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(self.isSelected ? [.isSelected] : [])
+        .accessibilityIdentifier("LabelToggleButton.toggleButton")
     }
 }
 

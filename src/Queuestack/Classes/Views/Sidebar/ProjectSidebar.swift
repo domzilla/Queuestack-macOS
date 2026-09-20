@@ -45,6 +45,7 @@ struct ProjectSidebar: View {
                 isPresented: self.$showingProjectError
             ) {
                 Button(String(localized: "OK", comment: "OK button"), role: .cancel) {}
+                    .accessibilityIdentifier("ProjectSidebar.projectErrorOKButton")
             } message: {
                 Text(self.projectErrorMessage)
             }
@@ -53,6 +54,7 @@ struct ProjectSidebar: View {
                 isPresented: self.$showingLoadError
             ) {
                 Button(String(localized: "OK", comment: "OK button"), role: .cancel) {}
+                    .accessibilityIdentifier("ProjectSidebar.loadErrorOKButton")
             } message: {
                 Text(String(
                     localized: "The sidebar data could not be read. Your projects are safe, but you may need to re-add them.",
@@ -181,6 +183,7 @@ struct ProjectSidebar: View {
                         systemImage: "folder.badge.plus"
                     )
                 }
+                .accessibilityIdentifier("ProjectSidebar.addProjectButton")
 
                 Button {
                     self.targetGroupID = nil
@@ -191,6 +194,7 @@ struct ProjectSidebar: View {
                         systemImage: "folder.badge.gearshape"
                     )
                 }
+                .accessibilityIdentifier("ProjectSidebar.addGroupButton")
             } label: {
                 Image(systemName: "plus.circle.fill")
                     .foregroundStyle(.secondary)
@@ -199,6 +203,13 @@ struct ProjectSidebar: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .padding(8)
+            .accessibilityLabel(Text(
+                "Add project or group",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the sidebar menu that adds a project or a group"
+            ))
+            .accessibilityIdentifier("ProjectSidebar.addMenu")
             Spacer()
         }
     }

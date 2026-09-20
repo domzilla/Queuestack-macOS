@@ -19,11 +19,19 @@ struct ItemListHeader: View {
             HStack {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 TextField(
                     String(localized: "Search locally...", comment: "Local search placeholder"),
                     text: $windowState.filter.searchQuery
                 )
                 .textFieldStyle(.plain)
+                .accessibilityLabel(Text(
+                    "Search items",
+                    tableName: "Accessibility",
+                    bundle: .main,
+                    comment: "Accessibility label for the field that searches items in the selected project"
+                ))
+                .accessibilityIdentifier("ItemListHeader.searchField")
 
                 if !self.windowState.filter.searchQuery.isEmpty {
                     Button {
@@ -33,6 +41,13 @@ struct ItemListHeader: View {
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text(
+                        "Clear search",
+                        tableName: "Accessibility",
+                        bundle: .main,
+                        comment: "Accessibility label for the button that clears the search field"
+                    ))
+                    .accessibilityIdentifier("ItemListHeader.clearSearchButton")
                 }
             }
             .padding(6)
@@ -66,6 +81,13 @@ struct ItemListHeader: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         .fixedSize()
+        .accessibilityLabel(Text(
+            "Item filter",
+            tableName: "Accessibility",
+            bundle: .main,
+            comment: "Accessibility label for the picker that switches between open, closed and template items"
+        ))
+        .accessibilityIdentifier("ItemListHeader.filterPicker")
     }
 
     private var categoryPicker: some View {
@@ -76,11 +98,13 @@ struct ItemListHeader: View {
             Button(String(localized: "All Categories", comment: "All categories filter option")) {
                 self.windowState.filter.category = nil
             }
+            .accessibilityIdentifier("ItemListHeader.allCategoriesButton")
             Divider()
             ForEach(categories, id: \.name) { category in
                 Button(category.name) {
                     self.windowState.filter.category = category.name
                 }
+                .accessibilityIdentifier("ItemListHeader.categoryOptionButton")
             }
         } label: {
             Image(systemName: "line.3.horizontal.decrease.circle\(isFiltering ? ".fill" : "")")
@@ -88,6 +112,13 @@ struct ItemListHeader: View {
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
+        .accessibilityLabel(Text(
+            "Category filter",
+            tableName: "Accessibility",
+            bundle: .main,
+            comment: "Accessibility label for the menu that filters the item list by category"
+        ))
+        .accessibilityIdentifier("ItemListHeader.categoryPicker")
     }
 }
 

@@ -135,6 +135,7 @@ struct ItemDetailView: View {
                     .font(.title2)
                     .fontWeight(.semibold)
                     .textSelection(.enabled)
+                    .accessibilityIdentifier("ItemDetailView.titleLabel")
 
                 Spacer()
 
@@ -148,6 +149,7 @@ struct ItemDetailView: View {
                         .foregroundStyle(.secondary)
                     Text(item.id)
                         .textSelection(.enabled)
+                        .accessibilityIdentifier("ItemDetailView.idLabel")
                     Button {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(item.id, forType: .string)
@@ -157,6 +159,13 @@ struct ItemDetailView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
                     .help(String(localized: "Copy ID to clipboard", comment: "Copy ID button tooltip"))
+                    .accessibilityLabel(Text(
+                        "Copy ID",
+                        tableName: "Accessibility",
+                        bundle: .main,
+                        comment: "Accessibility label for the button that copies the item ID to the clipboard"
+                    ))
+                    .accessibilityIdentifier("ItemDetailView.copyIDButton")
                 }
                 .font(.caption)
 
@@ -166,6 +175,7 @@ struct ItemDetailView: View {
                     Text(String(localized: "Created at:", comment: "Created date label"))
                         .foregroundStyle(.secondary)
                     Text(item.createdAt, format: Date.FormatStyle(date: .long, time: .shortened))
+                        .accessibilityIdentifier("ItemDetailView.createdAtLabel")
                 }
                 .font(.caption)
             }
@@ -175,6 +185,7 @@ struct ItemDetailView: View {
                 Text(String(localized: "Author:", comment: "Author label"))
                     .foregroundStyle(.secondary)
                 Text(item.author)
+                    .accessibilityIdentifier("ItemDetailView.authorLabel")
             }
             .font(.caption)
         }
@@ -193,6 +204,13 @@ struct ItemDetailView: View {
             .buttonStyle(.borderedProminent)
             .tint(.red)
             .disabled(self.isProcessing)
+            .accessibilityLabel(Text(
+                "Close item",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the button that closes the displayed item"
+            ))
+            .accessibilityIdentifier("ItemDetailView.closeItemButton")
         } else {
             Button {
                 self.reopenItem()
@@ -201,6 +219,13 @@ struct ItemDetailView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(self.isProcessing)
+            .accessibilityLabel(Text(
+                "Reopen item",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the button that reopens the displayed item"
+            ))
+            .accessibilityIdentifier("ItemDetailView.reopenItemButton")
         }
     }
 
