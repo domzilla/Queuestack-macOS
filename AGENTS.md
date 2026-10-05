@@ -9,6 +9,10 @@ A native macOS SwiftUI app providing a three-panel UI for the `qs` CLI tool. Wra
 - **IDE**: Xcode
 - **Platforms**: macOS
 
+## Dependencies
+- **DZFoundation** (Swift package)
+- **Sparkle** (Swift package) — auto-updates
+
 ## Guides (MANDATORY)
 Read `~/Agents/Guides/xcode-project-guide.md` in full before planning or editing anything.
 
@@ -19,10 +23,10 @@ Read these in full before touching the matching code:
 ## Build Commands
 ```bash
 # Build
-xcodebuild -scheme "Queuestack" -destination "platform=macOS" build
+xcodebuild -project src/Queuestack.xcodeproj -scheme "Queuestack" -destination "platform=macOS" build
 
 # Clean
-xcodebuild -scheme "Queuestack" clean
+xcodebuild -project src/Queuestack.xcodeproj -scheme "Queuestack" clean
 ```
 
 ## Testing (MANDATORY)
