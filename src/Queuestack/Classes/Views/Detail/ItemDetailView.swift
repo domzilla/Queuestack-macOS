@@ -32,7 +32,8 @@ struct ItemDetailView: View {
     }
 
     var body: some View {
-        SwiftUI.Group {
+        // Not a Group: swapping its content while an item's file is being moved would dismiss the unsaved changes alert
+        ZStack {
             if let item = self.displayedItem {
                 self.detailContent(item)
             } else {
@@ -41,6 +42,9 @@ struct ItemDetailView: View {
         }
         .onChange(of: self.windowState.selectedItemID) { oldID, newID in
             self.handleSelectionChange(from: oldID, to: newID)
+        }
+        .onChange(of: self.windowState.selectedItem) { _, _ in
+            self.windowState.handleSelectedItemChange()
         }
         .onChange(of: self.windowState.selectedItem?.body) { _, _ in
             // Sync editing state when item body changes externally (e.g., from another window)

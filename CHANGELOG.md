@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Redesigned the app icon, including a dedicated look for the Dark, Clear and Tinted icon styles.
 
+### Fixed
+- The detail view no longer keeps showing an item after it was closed or reopened outside the app.
+- The unsaved changes alert now appears right away when an item with unsaved edits is closed or reopened.
+
 ## [1.1.0] - 2026-03-02
 
 ### Added

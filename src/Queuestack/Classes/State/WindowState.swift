@@ -20,7 +20,16 @@ final class WindowState {
     // MARK: - Selection State
 
     var selectedProjectID: UUID?
-    var selectedItemID: String?
+    var selectedItemID: String? {
+        didSet {
+            if self.selectedItemID != oldValue {
+                self.selectedItemStatus = nil
+            }
+        }
+    }
+
+    /// Kept separately because a moved file can briefly disappear before it shows up at its new path.
+    private var selectedItemStatus: Item.Status?
 
     // MARK: - Body Editing State
 
@@ -150,6 +159,17 @@ final class WindowState {
 
     func clearItemSelection() {
         self.selectedItemID = nil
+    }
+
+    /// Clears the selection when the selected item was closed or reopened, e.g. by an external tool
+    func handleSelectedItemChange() {
+        guard let item = self.selectedItem else { return }
+
+        if let status = self.selectedItemStatus, status != item.status {
+            self.clearItemSelection()
+        } else {
+            self.selectedItemStatus = item.status
+        }
     }
 
     // MARK: - Body Editing
