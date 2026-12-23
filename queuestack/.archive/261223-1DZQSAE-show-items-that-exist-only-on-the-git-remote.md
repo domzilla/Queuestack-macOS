@@ -3,10 +3,11 @@ id: '261223-1DZQSAE'
 title: Show items that exist only on the git remote
 author: Dominic Rodemer
 created_at: '2026-12-23T13:04:55.470791Z'
-status: open
+status: closed
 labels:
 - master
 ---
+
 
 ## Master
 
@@ -50,7 +51,7 @@ The mirror location `.git/queuestack/remote/<commit>/` was recommended over `~/L
 - [x] 261223-1DZQSZY — qs: Show remote items in the TUI
 - [x] 261223-1DZQQYF — App: Load remote items through qs
 - [x] 261223-1DZQ74M — App: Show remote items read-only with a badge
-- [ ] 261223-1DZQS6P — Verify remote items end-to-end
+- [x] 261223-1DZQS6P — Verify remote items end-to-end
 
 ### Release
 
