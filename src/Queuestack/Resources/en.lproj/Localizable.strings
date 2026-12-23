@@ -259,6 +259,9 @@
 /* Delete confirmation message */
 "The item and its attachments will be moved to the Trash." = "The item and its attachments will be moved to the Trash.";
 
+/* Error when the qs command line tool didn't remove a label with an unusual name */
+"The label “%@” can only be removed by editing the item’s file." = "The label “%@” can only be removed by editing the item’s file.";
+
 /* Error when the qs command line tool is not installed */
 "The queuestack CLI was not found at %@" = "The queuestack CLI was not found at %@";
 

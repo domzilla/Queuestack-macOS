@@ -38,7 +38,7 @@ struct FileWriter {
     }
 
     /// Closing, reopening, renaming and changing the category move the file, which the watcher reports with a delay
-    private func currentPath(of item: Item, in project: Project) -> URL? {
+    func currentPath(of item: Item, in project: Project) -> URL? {
         if FileManager.default.fileExists(atPath: item.filePath.path) {
             return item.filePath
         }

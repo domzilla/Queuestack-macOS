@@ -185,8 +185,8 @@ final class ProjectState {
         self.refreshItems(at: [item.filePath.path])
     }
 
-    func removeAttachments(at indices: [Int], from item: Item) async throws {
-        try await self.service.removeAttachments(at: indices, from: item, in: self.project)
+    func removeAttachments(_ attachments: [String], from item: Item) async throws {
+        try await self.service.removeAttachments(attachments, from: item, in: self.project)
         self.refreshItems(at: [item.filePath.path])
     }
 }

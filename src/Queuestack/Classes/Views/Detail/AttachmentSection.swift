@@ -16,7 +16,7 @@ struct AttachmentSection: View {
 
     @State private var showingURLAlert = false
     @State private var urlText = ""
-    @State private var isProcessing = false
+    @State private var runningOperations = 0
     @State private var showingAttachmentError = false
     @State private var attachmentErrorMessage = ""
 
@@ -113,7 +113,7 @@ struct AttachmentSection: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .disabled(self.isProcessing)
+            .disabled(self.runningOperations > 0)
             .accessibilityLabel(Text(
                 "Add attachment",
                 tableName: "Accessibility",
@@ -169,22 +169,21 @@ struct AttachmentSection: View {
     }
 
     private func deleteAttachments(at indices: Set<Int>) {
-        guard !indices.isEmpty, !self.isProcessing else { return }
-
+        let attachments = indices.map { self.item.attachments[$0] }
         self.perform {
-            try await self.windowState.currentProjectState?.removeAttachments(at: Array(indices), from: self.item)
+            try await self.windowState.currentProjectState?.removeAttachments(attachments, from: self.item)
         }
     }
 
     private func perform(_ operation: @escaping () async throws -> Void) {
-        self.isProcessing = true
+        self.runningOperations += 1
         Task {
             do {
                 try await operation()
             } catch {
                 self.windowState.presentError(error)
             }
-            self.isProcessing = false
+            self.runningOperations -= 1
         }
     }
 

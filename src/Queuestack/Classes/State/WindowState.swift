@@ -261,6 +261,7 @@ final class WindowState {
                 comment: "Title of the alert if saving fails"
             )
             alert.informativeText = self.errorMessage ?? ""
+            self.errorMessage = nil
             alert.addButton(withTitle: String(localized: "Try Again", comment: "Button to save again after a failure"))
                 .setAccessibilityIdentifier("WindowState.saveAgainButton")
             alert.addButton(withTitle: String(
@@ -272,6 +273,7 @@ final class WindowState {
             if alert.runModal() == .alertSecondButtonReturn {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(self.editingBodyText, forType: .string)
+                self.discardBodyChanges()
                 return
             }
         }
