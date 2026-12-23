@@ -17,6 +17,8 @@ struct FileReader {
     func readItem(at path: URL, project: Project) throws -> Item {
         let content = try String(contentsOf: path, encoding: .utf8)
         let parsed = try self.parser.parseMarkdownFile(content: content, filePath: path)
+        let mirror = project.mirror(containing: path)
+        let root = mirror ?? project
 
         return Item(
             id: parsed.id,
@@ -26,10 +28,11 @@ struct FileReader {
             status: parsed.status,
             labels: parsed.labels,
             attachments: parsed.attachments,
-            category: self.parser.extractCategory(from: path, project: project),
+            category: self.parser.extractCategory(from: path, project: root),
             body: parsed.body,
             filePath: path,
-            isTemplate: path.path.hasPrefix(project.templateURL.path + "/"),
+            isTemplate: path.path.hasPrefix(root.templateURL.path + "/"),
+            isRemote: mirror != nil,
             frontmatter: parsed.frontmatter
         )
     }

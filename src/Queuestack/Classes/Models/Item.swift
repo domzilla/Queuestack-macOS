@@ -21,6 +21,9 @@ struct Item: Identifiable, Hashable {
     let filePath: URL
     let isTemplate: Bool
 
+    /// Whether it only exists on the git remote. The file is a read-only copy then.
+    var isRemote = false
+
     /// Raw frontmatter, needed to write the item back after its file was deleted externally
     var frontmatter = ""
 

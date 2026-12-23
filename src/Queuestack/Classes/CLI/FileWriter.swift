@@ -16,6 +16,11 @@ struct FileWriter {
     /// Update the body of an item file, preserving frontmatter. Recreates the file if it was deleted externally.
     /// - Returns: The path written to, which differs from the item's if the file was moved externally
     func updateBody(of item: Item, newBody: String, in project: Project) throws -> URL {
+        // Writing atomically would replace the copy even though it's write-protected
+        guard !item.isRemote else {
+            throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: item.filePath.path])
+        }
+
         let path = self.currentPath(of: item, in: project)
         let frontmatter: String
 

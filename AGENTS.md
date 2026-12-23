@@ -25,5 +25,6 @@ No test targets exist in this project.
   ```bash
   open -g -n --env QSSupportDirectory="$DIR" Queuestack.app
   ```
+- To test with an unreleased `qs`, set `QSBinaryPath` to its absolute path the same way. Release builds ignore it.
 - To add scratch projects without using the UI, write the sidebar before launching: `defaults write "$DIR/defaults" sidebarTree -data <hex of the JSON-encoded [SidebarNode]>`.
 - Afterwards, quit the app and remove the temp dirs.

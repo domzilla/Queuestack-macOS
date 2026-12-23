@@ -13,8 +13,14 @@ nonisolated enum CLIConstants {
     /// Homebrew's locations on Apple silicon and Intel
     private static let binaryPaths = ["/opt/homebrew/bin/qs", "/usr/local/bin/qs"]
 
+    /// Debug builds use the path in the environment variable `QSBinaryPath`, to test with an unreleased `qs`
     static var defaultBinaryPath: String {
-        self.binaryPaths.first { FileManager.default.fileExists(atPath: $0) } ?? self.binaryPaths[0]
+        #if DEBUG
+        if let path = ProcessInfo.processInfo.environment["QSBinaryPath"] {
+            return path
+        }
+        #endif
+        return self.binaryPaths.first { FileManager.default.fileExists(atPath: $0) } ?? self.binaryPaths[0]
     }
 
     enum FileConventions {
@@ -40,9 +46,12 @@ nonisolated enum CLIConstants {
             static let https = "https://"
         }
 
-        /// Attachments can be markdown files too, so the extension alone doesn't identify an item
+        /// Attachments can be markdown files too, so the extension alone doesn't identify an item. The git directory,
+        /// which can be inside of the stack, has copies of remote items.
         static func isItemFile(_ path: String) -> Bool {
-            path.hasSuffix(self.markdownExtensionWithDot) && !self.isInsideAttachmentDirectory(path)
+            path.hasSuffix(self.markdownExtensionWithDot)
+                && !self.isInsideAttachmentDirectory(path)
+                && !path.contains("/.git/")
         }
 
         static func isInsideAttachmentDirectory(_ path: String) -> Bool {
@@ -62,6 +71,9 @@ nonisolated enum CLIConstants {
     enum List {
         static let command = "list"
 
+        /// Versions of the CLI without support for remote items reject the flag
+        static let unsupportedRemoteMessage = "unexpected argument '\(Flag.remote)'"
+
         /// Printed instead of the labels or categories if there are none
         static let emptyMessages = ["No labels found.", "No categories found."]
 
@@ -71,6 +83,8 @@ nonisolated enum CLIConstants {
             static let templates = "--templates"
             static let labels = "--labels"
             static let categories = "--categories"
+            static let remote = "--remote"
+            static let fetch = "--fetch"
             static let noInteractive = "--no-interactive"
         }
     }

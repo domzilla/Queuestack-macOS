@@ -15,6 +15,20 @@ final class AppDelegate: NSObject {
 // MARK: NSApplicationDelegate
 
 extension AppDelegate: NSApplicationDelegate {
+    func applicationDidFinishLaunching(_: Notification) {
+        Task {
+            // Checks more often than it fetches, as windows can be shown or hidden at any time
+            while !Task.isCancelled {
+                self.services.fetchRemoteItems()
+                try? await Task.sleep(for: .seconds(5), tolerance: .seconds(1))
+            }
+        }
+    }
+
+    func applicationDidBecomeActive(_: Notification) {
+        self.services.fetchRemoteItems()
+    }
+
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
         let unsavedWindows = self.services.windowStates.allObjects.filter(\.hasUnsavedBodyChanges)
         guard !unsavedWindows.isEmpty else { return .terminateNow }

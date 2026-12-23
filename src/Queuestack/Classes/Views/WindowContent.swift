@@ -14,6 +14,7 @@ struct WindowContent: View {
 
     var body: some View {
         self.splitView
+            .background(WindowReader { self.windowState.window = $0 })
             .searchable(
                 text: self.$windowState.globalSearchQuery,
                 placement: .sidebar,

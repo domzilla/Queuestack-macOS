@@ -38,6 +38,21 @@ final class Service {
         return self.fileReader.readItems(at: paths, project: project)
     }
 
+    /// Items that only exist on the git remote, plus the remote versions of open items that were closed there
+    func loadRemoteItems(in project: Project, shouldFetch: Bool) async throws -> [Item] {
+        // Not at the same time as the others, so that they use what it fetches
+        let openPaths = try await self.listRemotePaths(
+            flag: CLIConstants.List.Flag.open,
+            shouldFetch: shouldFetch,
+            in: project
+        )
+        async let closedPaths = self.listRemotePaths(flag: CLIConstants.List.Flag.closed, in: project)
+        async let templatePaths = self.listRemotePaths(flag: CLIConstants.List.Flag.templates, in: project)
+
+        let paths = try await openPaths + closedPaths + templatePaths
+        return self.fileReader.readItems(at: paths, project: project)
+    }
+
     func listTemplates(in project: Project) async throws -> [Item] {
         let paths = try await self.listPaths(flag: CLIConstants.List.Flag.templates, in: project)
         return self.fileReader.readItems(at: paths, project: project)
@@ -268,6 +283,36 @@ final class Service {
             in: project
         )
         return self.itemPaths(in: lines, of: project)
+    }
+
+    private func listRemotePaths(
+        flag: String,
+        shouldFetch: Bool = false,
+        in project: Project
+    ) async throws
+        -> [URL]
+    {
+        var arguments = [
+            CLIConstants.List.command,
+            CLIConstants.List.Flag.remote,
+            flag,
+            CLIConstants.List.Flag.noInteractive,
+        ]
+        if shouldFetch {
+            arguments.append(CLIConstants.List.Flag.fetch)
+        }
+
+        let result = try await self.runner.run(arguments: arguments, workingDirectory: project.path)
+        if result.isRemoteUnsupportedResult {
+            return []
+        }
+        if let error = result.error {
+            throw error
+        }
+        // Unlike those of local items, the paths are absolute
+        return result.lines
+            .filter { $0.hasSuffix(CLIConstants.FileConventions.markdownExtensionWithDot) }
+            .map { URL(filePath: $0) }
     }
 
     private func listNames(flag: String, in project: Project) async throws -> [String] {

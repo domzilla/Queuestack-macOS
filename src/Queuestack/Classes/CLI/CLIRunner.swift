@@ -44,6 +44,10 @@ actor CLIRunner {
             self.exitCode == CLIConstants.Search.ExitCode.noMatches && self.stderr
                 .contains(CLIConstants.Search.noMatchesMessage)
         }
+
+        var isRemoteUnsupportedResult: Bool {
+            !self.isSuccess && self.stderr.contains(CLIConstants.List.unsupportedRemoteMessage)
+        }
     }
 
     struct Error: LocalizedError {

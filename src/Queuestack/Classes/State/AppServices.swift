@@ -28,4 +28,14 @@ final class AppServices {
     var allProjects: [Project] {
         self.projects.sidebarTree.allProjects
     }
+
+    // MARK: Public
+
+    /// Fetches the remote items of all projects shown in a visible window, unless that was done within the last minute
+    func fetchRemoteItems() {
+        for windowState in self.windowStates.allObjects where windowState.isWindowVisible {
+            guard let projectState = windowState.currentProjectState else { continue }
+            Task { await projectState.fetchRemoteItemsIfNeeded() }
+        }
+    }
 }

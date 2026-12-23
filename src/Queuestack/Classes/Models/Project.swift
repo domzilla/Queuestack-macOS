@@ -52,6 +52,18 @@ struct Project: Identifiable, Hashable, Codable {
 
     // MARK: Public
 
+    /// The CLI copies remote items to `<git directory>/queuestack/remote/<commit>/<stack>/`
+    /// - Returns: The project with this copy as its stack, or `nil` if the file isn't in one
+    func mirror(containing file: URL) -> Project? {
+        let pattern = #/(.+/queuestack/remote/[0-9a-f]{40,})/([^/]+)/.+/#
+        guard let match = file.path.wholeMatch(of: pattern) else { return nil }
+
+        var mirror = self
+        mirror.path = URL(filePath: String(match.1))
+        mirror.stackDir = String(match.2)
+        return mirror
+    }
+
     /// Reads the directory names the way the CLI does: the project's config overrides the global one
     mutating func resolveDirectories() {
         let projectConfig = self.path.appendingPathComponent(CLIConstants.FileConventions.configFileName)

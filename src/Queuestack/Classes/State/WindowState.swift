@@ -86,6 +86,8 @@ final class WindowState {
     /// The project ID this window is currently watching (for ref-counted cleanup).
     @ObservationIgnored private nonisolated(unsafe) var watchedProjectID: UUID?
 
+    @ObservationIgnored weak var window: NSWindow?
+
     struct GlobalSearchResult: Identifiable {
         let id = UUID()
         let project: Project
@@ -114,11 +116,17 @@ final class WindowState {
     /// The current state of the edited item, or its last known state if its file was deleted externally
     var currentEditingItem: Item? {
         guard let editingBodyItem = self.editingBodyItem else { return nil }
-        return self.editingProjectState?.item(withID: editingBodyItem.id) ?? editingBodyItem
+        return self.editingProjectState?.allItems.first { $0.id == editingBodyItem.id } ?? editingBodyItem
     }
 
     var hasUnsavedBodyChanges: Bool {
         self.editingBodyItem != nil && self.editingBodyText != self.savedBodyText
+    }
+
+    /// Whether the window is neither hidden, minimized nor a background tab. Other windows may cover it.
+    var isWindowVisible: Bool {
+        guard let window = self.window, window.isVisible, !window.isMiniaturized, !NSApp.isHidden else { return false }
+        return (window.tabGroup?.selectedWindow ?? window) == window
     }
 
     var selectedProject: Project? {
@@ -175,6 +183,11 @@ final class WindowState {
     /// Call this when the selected item was loaded or changed on disk (use .onChange in views)
     func handleSelectedItemChange() {
         guard let item = self.selectedItem else { return }
+
+        // The local file is gone. Unsaved changes still belong to it, not to the read-only remote version.
+        if item.isRemote, item.id == self.editingBodyItemID, self.hasUnsavedBodyChanges {
+            return
+        }
 
         // The item was closed or reopened, e.g. by an external tool
         if let status = self.selectedItemStatus, status != item.status {
@@ -262,6 +275,8 @@ final class WindowState {
     func discardBodyChanges() {
         self.hasConflictingBodyChanges = false
         self.editingBodyText = self.savedBodyText
+        // Catches up on a remote version that was ignored because of the changes
+        self.handleSelectedItemChange()
     }
 
     func clearBodyEditing() {
@@ -299,9 +314,19 @@ final class WindowState {
             let state = self.services.projectState.state(for: project)
             Task {
                 await state.loadItems()
+                self.services.fetchRemoteItems()
             }
         } else {
             DZLog("No project selected")
+        }
+    }
+
+    /// Reloads the project's local and remote items on the user's request
+    func refresh() async {
+        do {
+            try await self.currentProjectState?.refresh()
+        } catch {
+            self.presentError(error)
         }
     }
 

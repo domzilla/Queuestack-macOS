@@ -17,13 +17,25 @@ final class ProjectState {
     private(set) var openItems: [Item] = []
     private(set) var closedItems: [Item] = []
     private(set) var templateItems: [Item] = []
+
+    /// Items of any status that only exist on the git remote. They can't be changed.
+    private(set) var remoteItems: [Item] = []
+
     private(set) var labels: [String] = []
     private(set) var categories: [String] = []
 
-    private(set) var isLoading = false
     private(set) var error: (any Error)?
 
     private let service: Service
+
+    private static let fetchInterval: Duration = .seconds(60)
+
+    private var closedOnRemoteIDs: Set<String> = []
+    private var runningLoad: Task<Void, Never>?
+    private var runningFetch: Task<Void, any Error>?
+
+    /// When the last fetch was started, even if it failed
+    private var lastFetch: ContinuousClock.Instant?
 
     /// Set if something changed during a load, which may have listed the files before
     private var shouldReload = false
@@ -41,6 +53,11 @@ final class ProjectState {
 
     // MARK: Accessors
 
+    var isLoading: Bool {
+        self.runningLoad != nil
+    }
+
+    /// All local items
     var allItems: [Item] {
         self.openItems + self.closedItems + self.templateItems
     }
@@ -48,21 +65,53 @@ final class ProjectState {
     // MARK: Public
 
     func item(withID id: String) -> Item? {
-        self.allItems.first { $0.id == id }
+        (self.allItems + self.remoteItems).first { $0.id == id }
+    }
+
+    /// Whether a local item is still open, but was closed on the git remote
+    func isClosedOnRemote(_ item: Item) -> Bool {
+        !item.isRemote && item.status == .open && self.closedOnRemoteIDs.contains(item.id)
     }
 
     func loadItems() async {
-        guard !self.isLoading else {
+        if let runningLoad = self.runningLoad {
             self.shouldReload = true
+            return await runningLoad.value
+        }
+
+        let load = Task {
+            repeat {
+                self.shouldReload = false
+                await self.load()
+            } while self.shouldReload
+            self.runningLoad = nil
+        }
+        self.runningLoad = load
+        await load.value
+    }
+
+    /// Reloads the local items and fetches the remote ones, no matter when that was done last
+    func refresh() async throws {
+        await self.loadItems()
+        if let error = self.error {
+            throw error
+        }
+        try await self.fetchRemoteItems()
+    }
+
+    /// Fetches in the background, unless that was done within the last minute
+    func fetchRemoteItemsIfNeeded() async {
+        // The local items come first
+        guard !self.isLoading else { return }
+        if let lastFetch = self.lastFetch, lastFetch.duration(to: .now) < Self.fetchInterval {
             return
         }
 
-        self.isLoading = true
-        repeat {
-            self.shouldReload = false
-            await self.load()
-        } while self.shouldReload
-        self.isLoading = false
+        do {
+            try await self.fetchRemoteItems()
+        } catch {
+            DZErrorLog(error)
+        }
     }
 
     func refreshItems(at paths: [String]) {
@@ -152,6 +201,7 @@ final class ProjectState {
             self.templateItems = items.filter(\.isTemplate)
             self.openItems = items.filter { !$0.isTemplate && $0.status == .open }
             self.closedItems = items.filter { !$0.isTemplate && $0.status == .closed }
+            self.removePulledItems()
             self.updateLabelsAndCategories()
         } catch {
             self.error = error
@@ -159,6 +209,38 @@ final class ProjectState {
         }
 
         DZLog("load() finished with \(self.allItems.count) items")
+    }
+
+    /// Only one fetch runs at a time. If there is one already, this waits for its result.
+    private func fetchRemoteItems() async throws {
+        if let runningFetch = self.runningFetch {
+            return try await runningFetch.value
+        }
+
+        self.lastFetch = .now
+        let fetch = Task {
+            defer { self.runningFetch = nil }
+            // Shows what is known already, as fetching can take long or fail
+            try await self.loadRemoteItems(shouldFetch: false)
+            try await self.loadRemoteItems(shouldFetch: true)
+        }
+        self.runningFetch = fetch
+        try await fetch.value
+    }
+
+    private func loadRemoteItems(shouldFetch: Bool) async throws {
+        let items = try await self.service.loadRemoteItems(in: self.project, shouldFetch: shouldFetch)
+        self.closedOnRemoteIDs = Set(items.filter { $0.status == .closed }.map(\.id))
+        self.remoteItems = items
+        self.removePulledItems()
+        self.updateLabelsAndCategories()
+    }
+
+    /// Local items replace their remote versions. Closed ones aren't flagged if they are reopened.
+    private func removePulledItems() {
+        let localIDs = Set(self.allItems.map(\.id))
+        self.remoteItems.removeAll { localIDs.contains($0.id) }
+        self.closedOnRemoteIDs.subtract(self.closedItems.map(\.id))
     }
 
     /// Adds the item or replaces its previous version, which may have had another status
@@ -169,9 +251,11 @@ final class ProjectState {
             self.templateItems.append(item)
         } else if item.status == .closed {
             self.closedItems.append(item)
+            self.closedOnRemoteIDs.remove(item.id)
         } else {
             self.openItems.append(item)
         }
+        self.remoteItems.removeAll { $0.id == item.id }
     }
 
     private func removeItem(where matches: (Item) -> Bool) {
@@ -182,7 +266,8 @@ final class ProjectState {
     }
 
     private func updateLabelsAndCategories() {
-        self.labels = Set(self.cliLabels).union(self.allItems.flatMap(\.labels)).sorted()
-        self.categories = Set(self.cliCategories).union(self.allItems.compactMap(\.category)).sorted()
+        let items = self.allItems + self.remoteItems
+        self.labels = Set(self.cliLabels).union(items.flatMap(\.labels)).sorted()
+        self.categories = Set(self.cliCategories).union(items.compactMap(\.category)).sorted()
     }
 }
