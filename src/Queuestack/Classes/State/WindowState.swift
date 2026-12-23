@@ -33,15 +33,19 @@ final class WindowState {
 
     // MARK: - Body Editing State
 
-    /// The item ID whose body is currently being edited
-    private(set) var editingBodyItemID: String?
+    /// The item whose body is currently being edited, as last read from disk
+    private(set) var editingBodyItem: Item?
     /// The current body text being edited
     var editingBodyText: String = ""
     /// The last saved body text (to detect unsaved changes)
     private(set) var savedBodyText: String = ""
 
+    var editingBodyItemID: String? {
+        self.editingBodyItem?.id
+    }
+
     var hasUnsavedBodyChanges: Bool {
-        self.editingBodyItemID != nil && self.editingBodyText != self.savedBodyText
+        self.editingBodyItem != nil && self.editingBodyText != self.savedBodyText
     }
 
     /// Call this when project selection changes (use .onChange in views)
@@ -161,22 +165,34 @@ final class WindowState {
         self.selectedItemID = nil
     }
 
-    /// Clears the selection when the selected item was closed or reopened, e.g. by an external tool
+    /// Call this when the selected item was loaded or changed on disk (use .onChange in views)
     func handleSelectedItemChange() {
         guard let item = self.selectedItem else { return }
 
+        // The item was closed or reopened, e.g. by an external tool
         if let status = self.selectedItemStatus, status != item.status {
             self.clearItemSelection()
-        } else {
-            self.selectedItemStatus = item.status
+            return
         }
+        self.selectedItemStatus = item.status
+
+        if self.editingBodyItem == nil {
+            self.startEditingBody(for: item)
+        } else {
+            self.syncBodyWithItem(item)
+        }
+    }
+
+    /// Forgets the item a cancelled project change was meant to select
+    func cancelPendingNavigation() {
+        self.pendingItemID = nil
     }
 
     // MARK: - Body Editing
 
     /// Start editing an item's body
     func startEditingBody(for item: Item) {
-        self.editingBodyItemID = item.id
+        self.editingBodyItem = item
         self.editingBodyText = item.body
         self.savedBodyText = item.body
     }
@@ -185,9 +201,11 @@ final class WindowState {
     func saveBodyChanges() {
         guard
             self.hasUnsavedBodyChanges,
-            let itemID = self.editingBodyItemID,
-            let projectState = self.currentProjectState,
-            let item = projectState.item(withID: itemID) else { return }
+            let editingItem = self.editingBodyItem,
+            let projectState = self.currentProjectState else { return }
+
+        // Falls back to the last known item if its file was deleted externally
+        let item = projectState.item(withID: editingItem.id) ?? editingItem
 
         do {
             try projectState.updateBody(of: item, to: self.editingBodyText)
@@ -204,19 +222,19 @@ final class WindowState {
 
     /// Clear body editing state (when switching items after save/discard)
     func clearBodyEditing() {
-        self.editingBodyItemID = nil
+        self.editingBodyItem = nil
         self.editingBodyText = ""
         self.savedBodyText = ""
     }
 
-    /// Sync editing state with item if there are no local unsaved changes
-    /// Called when the underlying item is updated externally (e.g., from another window)
-    func syncBodyWithItem(_ item: Item) {
-        guard
-            self.editingBodyItemID == item.id,
-            !self.hasUnsavedBodyChanges else { return }
+    /// Sync editing state with an externally updated item, keeping local unsaved changes
+    private func syncBodyWithItem(_ item: Item) {
+        guard self.editingBodyItemID == item.id else { return }
 
-        self.editingBodyText = item.body
+        if !self.hasUnsavedBodyChanges {
+            self.editingBodyText = item.body
+        }
+        self.editingBodyItem = item
         self.savedBodyText = item.body
     }
 

@@ -74,7 +74,12 @@ struct ProjectSidebar: View {
                 switch action {
                 case .save:
                     self.windowState.saveBodyChanges()
-                    self.commitPendingProjectSelection()
+                    // Still unsaved if writing the file failed
+                    if self.windowState.hasUnsavedBodyChanges {
+                        self.revertProjectSelection()
+                    } else {
+                        self.commitPendingProjectSelection()
+                    }
                 case .discard:
                     self.windowState.discardBodyChanges()
                     self.commitPendingProjectSelection()
@@ -118,6 +123,7 @@ struct ProjectSidebar: View {
     private func revertProjectSelection() {
         // Selection was already reverted, just clear pending
         self.pendingProjectID = nil
+        self.windowState.cancelPendingNavigation()
     }
 
     private func handleAddProjectResult(_ result: Result<URL, Error>) {

@@ -20,6 +20,8 @@ struct Item: Identifiable, Hashable {
     var body: String
     let filePath: URL
     let isTemplate: Bool
+    /// Raw frontmatter, needed to write the item back after its file was deleted externally
+    var frontmatter = ""
 
     enum Status: String, Codable, Hashable {
         case open

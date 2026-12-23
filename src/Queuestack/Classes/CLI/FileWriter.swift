@@ -17,20 +17,26 @@ struct FileWriter {
         }
     }
 
-    /// Update the body of an item file, preserving frontmatter
-    func updateBody(of item: Item, newBody: String) throws {
-        let content = try String(contentsOf: item.filePath, encoding: .utf8)
+    private let parser = Parser()
 
-        // Split at frontmatter delimiters
-        let components = content.components(separatedBy: CLIConstants.FileConventions.frontmatterDelimiter)
-        guard components.count >= 3 else {
-            throw Error(message: "Invalid frontmatter in \(item.filePath.lastPathComponent)")
+    /// Update the body of an item file, preserving frontmatter. Recreates the file if it was deleted externally.
+    func updateBody(of item: Item, newBody: String) throws {
+        let frontmatter: String
+        if FileManager.default.fileExists(atPath: item.filePath.path) {
+            let content = try String(contentsOf: item.filePath, encoding: .utf8)
+            guard let parts = self.parser.splitFrontmatter(from: content) else {
+                throw Error(message: "Invalid frontmatter in \(item.filePath.lastPathComponent)")
+            }
+            frontmatter = parts.frontmatter
+        } else {
+            frontmatter = item.frontmatter
+            try FileManager.default.createDirectory(
+                at: item.filePath.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
         }
 
-        // Reconstruct: empty + frontmatter + new body
-        let frontmatter = components[1]
-        let delimiter = CLIConstants.FileConventions.frontmatterDelimiter
-        let newContent = "\(delimiter)\(frontmatter)\(delimiter)\n\n\(newBody)\n"
+        let newContent = "\(frontmatter)\n\n\(newBody)\n"
 
         try newContent.write(to: item.filePath, atomically: true, encoding: .utf8)
     }
@@ -78,15 +84,14 @@ struct FileWriter {
             }
 
             // Add new labels section before status line
-            if !labels.isEmpty {
-                if
-                    let statusIndex = frontmatterLines
-                        .firstIndex(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("status:") })
-                {
-                    var labelsSection = ["labels:"]
-                    labelsSection += labels.map { "- \($0)" }
-                    frontmatterLines.insert(contentsOf: labelsSection, at: statusIndex)
-                }
+            if
+                !labels.isEmpty,
+                let statusIndex = frontmatterLines
+                    .firstIndex(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("status:") })
+            {
+                var labelsSection = ["labels:"]
+                labelsSection += labels.map { "- \($0)" }
+                frontmatterLines.insert(contentsOf: labelsSection, at: statusIndex)
             }
         }
 

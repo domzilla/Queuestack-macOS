@@ -27,25 +27,33 @@ struct Parser {
         let status: Item.Status
         let labels: [String]
         let attachments: [String]
+        let frontmatter: String
         let body: String
+    }
+
+    /// Splits off the frontmatter, delimiter lines included. Only whole `---` lines are delimiters, since values
+    /// like the title may contain `---` too.
+    func splitFrontmatter(from content: String) -> (frontmatter: String, body: String)? {
+        let pattern = #"\A\s*---[ \t]*\r?\n[\s\S]*?\n---[ \t]*(?=\r?\n|\z)"#
+        // Not String.range(of:): it treats CRLF as a single character that `\n` doesn't match
+        guard
+            let regex = try? NSRegularExpression(pattern: pattern),
+            let match = regex.firstMatch(in: content, range: NSRange(content.startIndex..., in: content)),
+            let range = Range(match.range, in: content) else
+        {
+            return nil
+        }
+        return (String(content[range]), String(content[range.upperBound...]))
     }
 
     /// Parse a markdown file with YAML frontmatter
     func parseMarkdownFile(content: String, filePath: URL) throws -> ParsedItem {
-        let components = content.components(separatedBy: "---")
-
-        guard components.count >= 3 else {
+        guard let (rawFrontmatter, rawBody) = self.splitFrontmatter(from: content) else {
             throw Error(message: "Invalid frontmatter in \(filePath.lastPathComponent)")
         }
 
-        // First component is empty (before first ---)
-        // Second component is the YAML frontmatter
-        // Third+ components are the body (joined back with ---)
-        let yamlContent = components[1]
-        let bodyContent = components.dropFirst(2).joined(separator: "---")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        let frontmatter = try self.parseYAML(yamlContent)
+        let bodyContent = rawBody.trimmingCharacters(in: .whitespacesAndNewlines)
+        let frontmatter = try self.parseYAML(rawFrontmatter)
 
         guard
             let id = frontmatter["id"] as? String,
@@ -73,6 +81,7 @@ struct Parser {
             status: status,
             labels: labels,
             attachments: attachments,
+            frontmatter: rawFrontmatter,
             body: bodyContent
         )
     }
@@ -109,8 +118,7 @@ struct Parser {
             // Array item (- value)
             if trimmed.hasPrefix("- ") {
                 let valueRaw = String(trimmed.dropFirst(2)).trimmingCharacters(in: .whitespaces)
-                let value = valueRaw.trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
-                arrayValues.append(value)
+                arrayValues.append(self.unquote(valueRaw))
                 inArray = true
                 continue
             }
@@ -134,9 +142,7 @@ struct Parser {
                     continue
                 }
 
-                // Remove quotes from value
-                let value = valueRaw.trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
-                result[key] = value
+                result[key] = self.unquote(valueRaw)
             }
         }
 
@@ -146,6 +152,21 @@ struct Parser {
         }
 
         return result
+    }
+
+    private func unquote(_ value: String) -> String {
+        guard value.count >= 2, let quote = value.first, quote == value.last else { return value }
+
+        let inner = String(value.dropFirst().dropLast())
+        switch quote {
+        case "'":
+            return inner.replacingOccurrences(of: "''", with: "'")
+        case "\"":
+            // The escapes the CLI writes are valid JSON
+            return (try? JSONDecoder().decode(String.self, from: Data(value.utf8))) ?? inner
+        default:
+            return value
+        }
     }
 
     // MARK: - Date Parsing

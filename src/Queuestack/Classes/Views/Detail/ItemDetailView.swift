@@ -19,21 +19,16 @@ struct ItemDetailView: View {
 
     /// The item to display - either the editing item or selected item
     private var displayedItem: Item? {
-        // If we're editing an item and there are unsaved changes, show that item
-        if
-            let editingID = self.windowState.editingBodyItemID,
-            self.windowState.hasUnsavedBodyChanges,
-            let item = self.windowState.currentProjectState?.item(withID: editingID)
-        {
-            return item
+        // If we're editing an item and there are unsaved changes, show that item, even if its file is gone
+        if let editingItem = self.windowState.editingBodyItem, self.windowState.hasUnsavedBodyChanges {
+            return self.windowState.currentProjectState?.item(withID: editingItem.id) ?? editingItem
         }
         // Otherwise show the selected item
         return self.windowState.selectedItem
     }
 
     var body: some View {
-        // Not a Group: swapping its content while an item's file is being moved would dismiss the unsaved changes alert
-        ZStack {
+        SwiftUI.Group {
             if let item = self.displayedItem {
                 self.detailContent(item)
             } else {
@@ -46,17 +41,16 @@ struct ItemDetailView: View {
         .onChange(of: self.windowState.selectedItem) { _, _ in
             self.windowState.handleSelectedItemChange()
         }
-        .onChange(of: self.windowState.selectedItem?.body) { _, _ in
-            // Sync editing state when item body changes externally (e.g., from another window)
-            if let item = self.windowState.selectedItem {
-                self.windowState.syncBodyWithItem(item)
-            }
-        }
         .unsavedChangesAlert(isPresented: self.$showingUnsavedAlert) { action in
             switch action {
             case .save:
                 self.windowState.saveBodyChanges()
-                self.commitPendingSelection()
+                // Still unsaved if writing the file failed
+                if self.windowState.hasUnsavedBodyChanges {
+                    self.revertSelection()
+                } else {
+                    self.commitPendingSelection()
+                }
             case .discard:
                 self.windowState.discardBodyChanges()
                 self.commitPendingSelection()

@@ -31,7 +31,8 @@ struct FileReader {
             category: category,
             body: parsed.body,
             filePath: path,
-            isTemplate: isTemplate
+            isTemplate: isTemplate,
+            frontmatter: parsed.frontmatter
         )
     }
 

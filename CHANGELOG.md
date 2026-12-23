@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - The detail view no longer keeps showing an item after it was closed or reopened outside the app.
 - The unsaved changes alert now appears right away when an item with unsaved edits is closed or reopened.
+- Saving an item whose title contains `---` no longer wipes its author, date, status and labels.
+- Unsaved edits are no longer lost when the item's file is deleted outside the app or when saving fails.
+- Opening a global search result from another project no longer shows an empty body.
+- Titles and labels containing quotes are displayed correctly.
+- Discarding edits now restores the current file content if the item was also changed outside the app.
+- Cancelling a project change no longer selects the search result later on.
 
 ## [1.1.0] - 2026-03-02
 
