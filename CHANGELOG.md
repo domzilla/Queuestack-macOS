@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Accessibility labels and identifiers for the sidebar, item list, item detail, attachment and sheet controls, so VoiceOver announces them correctly.
 
+### Changed
+- Redesigned the app icon, including a dedicated look for the Dark, Clear and Tinted icon styles.
+
 ## [1.1.0] - 2026-03-02
 
 ### Added
