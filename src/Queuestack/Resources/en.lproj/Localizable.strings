@@ -214,6 +214,9 @@
 /* Sidebar title */
 "Projects" = "Projects";
 
+/* Window and tab title if no project is selected */
+"Queuestack" = "Queuestack";
+
 /* Quick Look button tooltip */
 "Quick Look" = "Quick Look";
 

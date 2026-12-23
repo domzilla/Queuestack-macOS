@@ -12,13 +12,15 @@ import SwiftUI
 
 @main
 struct QueuestackApp: App {
+    private static let mainWindowID = "main"
+
     @Environment(\.openWindow) private var openWindow
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @State private var updateController = UpdateController()
     @FocusedValue(\.windowState) private var focusedWindowState
 
     var body: some Scene {
-        WindowGroup(id: "main") {
+        WindowGroup(id: Self.mainWindowID) {
             ContentView()
                 .environment(self.appDelegate.services)
         }
@@ -51,7 +53,7 @@ struct QueuestackApp: App {
                 Divider()
 
                 Button(String(localized: "New Window", comment: "Menu item to create new window")) {
-                    self.openWindow(id: "main")
+                    self.openWindow(id: Self.mainWindowID)
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .accessibilityIdentifier("QueuestackApp.newWindowButton")
@@ -73,7 +75,7 @@ struct QueuestackApp: App {
             let windowController = NSApp.target(forAction: action) as? NSWindowController,
             let window = windowController.window else
         {
-            self.openWindow(id: "main")
+            self.openWindow(id: Self.mainWindowID)
             return
         }
 

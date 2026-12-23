@@ -20,7 +20,10 @@ struct ItemListView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .navigationTitle(self.windowState.selectedProject?.name ?? "Queuestack")
+        .navigationTitle(self.windowState.selectedProject?.name ?? String(
+            localized: "Queuestack",
+            comment: "Window and tab title if no project is selected"
+        ))
         .navigationSubtitle(self.windowState.selectedProject?.path.path ?? "")
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
