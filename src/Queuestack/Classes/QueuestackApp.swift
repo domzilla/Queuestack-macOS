@@ -79,9 +79,9 @@ struct QueuestackApp: App {
             return
         }
 
-        // Only creates the window; AppKit adds it as a tab itself just for the tab bar's plus button
+        // The new window isn't a tab yet, unless the system's tab preference already made it one
         windowController.newWindowForTab(nil)
-        if let newWindow = NSApp.keyWindow, newWindow != window {
+        if let newWindow = NSApp.mainWindow, newWindow != window {
             window.addTabbedWindow(newWindow, ordered: .above)
         }
     }
