@@ -40,6 +40,9 @@
 /* Category section header */
 "Category" = "Category";
 
+/* Warning above the body if the file was changed while there are unsaved edits */
+"Changed outside the app. Saving replaces that version." = "Changed outside the app. Saving replaces that version.";
+
 /* Menu item to check for app updates */
 "Check for Updates…" = "Check for Updates…";
 
@@ -64,11 +67,17 @@
 /* Copy ID button tooltip */
 "Copy ID to clipboard" = "Copy ID to clipboard";
 
+/* Button to copy text that can't be saved to the clipboard and close the window */
+"Copy Text and Close" = "Copy Text and Close";
+
 /* Context menu */
 "Copy URL" = "Copy URL";
 
 /* Title shown when a project can't be loaded */
 "Couldn’t Load Items" = "Couldn’t Load Items";
+
+/* Title of the alert if saving fails */
+"Couldn’t Save Changes" = "Couldn’t Save Changes";
 
 /* Create button */
 "Create" = "Create";
@@ -166,6 +175,9 @@
 /* Empty closed items title */
 "No Closed Items" = "No Closed Items";
 
+/* Empty list description if a category filter is active */
+"No items in the category “%@”." = "No items in the category “%@”.";
+
 /* Empty search results description */
 "No items match your search query." = "No items match your search query.";
 
@@ -255,6 +267,9 @@
 
 /* Title field label */
 "Title" = "Title";
+
+/* Button to save again after a failure */
+"Try Again" = "Try Again";
 
 /* Error when the output of the qs command line tool can't be interpreted */
 "Unexpected response from the queuestack CLI" = "Unexpected response from the queuestack CLI";

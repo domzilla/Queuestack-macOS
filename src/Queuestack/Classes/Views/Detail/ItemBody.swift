@@ -25,6 +25,16 @@ struct ItemBody: View {
 
                 if self.windowState.hasUnsavedBodyChanges {
                     HStack(spacing: 6) {
+                        if self.windowState.hasConflictingBodyChanges {
+                            Text(String(
+                                localized: "Changed outside the app. Saving replaces that version.",
+                                comment: "Warning above the body if the file was changed while there are unsaved edits"
+                            ))
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .accessibilityIdentifier("ItemBody.conflictLabel")
+                        }
+
                         Circle()
                             .fill(.orange)
                             .frame(width: 6, height: 6)

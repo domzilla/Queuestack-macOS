@@ -536,13 +536,10 @@ extension SidebarOutlineView {
             self.isUpdatingSelection = true
             defer { self.isUpdatingSelection = false }
 
-            guard let targetID = self.selectedProjectID else {
-                outlineView.deselectAll(nil)
-                return
-            }
-
-            if let row = self.row(ofProjectWithID: targetID) {
+            if let row = self.row(ofProjectWithID: self.selectedProjectID) {
                 outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+            } else {
+                outlineView.deselectAll(nil)
             }
         }
 

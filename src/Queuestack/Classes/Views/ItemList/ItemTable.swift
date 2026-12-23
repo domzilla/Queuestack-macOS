@@ -83,7 +83,9 @@ struct ItemTable: View {
         }
 
         // Close/Reopen
-        if item.status == .open {
+        if item.isTemplate {
+            EmptyView()
+        } else if item.status == .open {
             Button {
                 Task {
                     await self.windowState.close(item)

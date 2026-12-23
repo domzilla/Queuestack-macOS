@@ -33,11 +33,6 @@ struct CategoryPicker: View {
             comment: "Accessibility label for the field that names a new category"
         ))
         .accessibilityIdentifier("CategoryPicker.newCategoryField")
-        .onChange(of: self.newCategoryText) { _, newValue in
-            if !newValue.isEmpty {
-                self.selectedCategory = nil
-            }
-        }
     }
 
     /// The typed category takes effect without being added explicitly
@@ -48,7 +43,7 @@ struct CategoryPicker: View {
 
     @ViewBuilder
     private func categoryOption(_ category: String?) -> some View {
-        let isSelected = self.selectedCategory == category && (category != nil || self.newCategoryText.isEmpty)
+        let isSelected = self.selectedCategory == category && self.newCategoryText.isEmpty
         let displayLabel = category ?? String(localized: "None", comment: "No category option")
 
         Button {

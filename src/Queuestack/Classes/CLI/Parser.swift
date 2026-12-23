@@ -38,6 +38,12 @@ struct Parser {
         let body: String
     }
 
+    /// Keeps the indentation of the first line, which is significant in Markdown
+    static func trimmedBody(_ body: String) -> String {
+        let trimmedEnd = body.replacing(#/\s+\z/#, with: "")
+        return String(trimmedEnd.trimmingPrefix(while: \.isNewline))
+    }
+
     /// Splits off the frontmatter, delimiter lines included. Only whole `---` lines are delimiters, since values
     /// like the title may contain `---` too.
     func splitFrontmatter(from content: String) -> (frontmatter: String, body: String)? {
@@ -53,8 +59,8 @@ struct Parser {
             throw Error.invalidFrontmatter(in: filePath)
         }
 
-        let bodyContent = rawBody.trimmingCharacters(in: .whitespacesAndNewlines)
-        let frontmatter = try self.parseYAML(rawFrontmatter)
+        let bodyContent = Self.trimmedBody(rawBody)
+        let frontmatter = self.parseYAML(rawFrontmatter)
 
         guard
             let id = frontmatter["id"] as? String,
@@ -106,50 +112,42 @@ struct Parser {
 
     // MARK: - Simple YAML Parser
 
-    private func parseYAML(_ yaml: String) throws -> [String: Any] {
+    private func parseYAML(_ yaml: String) -> [String: Any] {
         var result: [String: Any] = [:]
         var currentKey: String?
-        var inArray = false
-        var arrayValues: [String] = []
+        var lines = yaml.components(separatedBy: .newlines).filter { !$0.allSatisfy(\.isWhitespace) }[...]
 
-        for line in yaml.components(separatedBy: .newlines) {
+        while let line = lines.popFirst() {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty { continue }
 
             // Array item (- value)
-            if trimmed.hasPrefix("- ") {
-                let valueRaw = String(trimmed.dropFirst(2)).trimmingCharacters(in: .whitespaces)
-                arrayValues.append(self.unquote(valueRaw))
-                inArray = true
+            if trimmed.hasPrefix("- "), let key = currentKey {
+                let value = self.unquote(String(trimmed.dropFirst(2)).trimmingCharacters(in: .whitespaces))
+                result[key] = (result[key] as? [String] ?? []) + [value]
                 continue
             }
 
-            // If we were collecting array values and hit a new key, save the array
-            if inArray, let key = currentKey {
-                result[key] = arrayValues
-                arrayValues = []
-                inArray = false
-            }
-
             // Key: value pair
-            if let colonIndex = trimmed.firstIndex(of: ":") {
-                let key = String(trimmed[..<colonIndex]).trimmingCharacters(in: .whitespaces)
-                let valueRaw = String(trimmed[trimmed.index(after: colonIndex)...]).trimmingCharacters(in: .whitespaces)
+            guard let colonIndex = trimmed.firstIndex(of: ":") else { continue }
+            let key = String(trimmed[..<colonIndex]).trimmingCharacters(in: .whitespaces)
+            let value = String(trimmed[trimmed.index(after: colonIndex)...]).trimmingCharacters(in: .whitespaces)
+            currentKey = key
 
-                currentKey = key
-
-                // Empty value means array follows
-                if valueRaw.isEmpty {
-                    continue
-                }
-
-                result[key] = self.unquote(valueRaw)
+            if value.isEmpty {
+                // An array follows
+                continue
+            } else if value.wholeMatch(of: #/[|>][+-]?/#) != nil {
+                // Block value: the indented lines below, e.g. a title with a line break
+                let block = lines.prefix { $0.first?.isWhitespace == true }
+                lines = lines.dropFirst(block.count)
+                result[key] = block.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " ")
+            } else if value.hasPrefix("["), value.hasSuffix("]") {
+                result[key] = value.dropFirst().dropLast()
+                    .matches(of: #/"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,\s][^,]*/#)
+                    .map { self.unquote($0.output.trimmingCharacters(in: .whitespaces)) }
+            } else {
+                result[key] = self.unquote(value)
             }
-        }
-
-        // Handle trailing array
-        if inArray, let key = currentKey {
-            result[key] = arrayValues
         }
 
         return result

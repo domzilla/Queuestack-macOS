@@ -62,6 +62,12 @@ nonisolated enum CLIConstants {
 
     // MARK: - Commands
 
+    /// How `update`, `close`, `reopen` and `attachments` refer to an item
+    enum ItemReference {
+        static let id = "--id"
+        static let file = "--file"
+    }
+
     /// Everything after it is a value, even if it starts with a dash
     static let endOfOptions = "--"
 
@@ -117,7 +123,6 @@ nonisolated enum CLIConstants {
         static let command = "update"
 
         enum Flag {
-            static let id = "--id"
             static let title = "--title"
             static let label = "--label"
             static let removeLabel = "--remove-label"
@@ -129,19 +134,11 @@ nonisolated enum CLIConstants {
     /// `qs close` command
     enum Close {
         static let command = "close"
-
-        enum Flag {
-            static let id = "--id"
-        }
     }
 
     /// `qs reopen` command
     enum Reopen {
         static let command = "reopen"
-
-        enum Flag {
-            static let id = "--id"
-        }
     }
 
     /// `qs attachments` command
@@ -151,19 +148,11 @@ nonisolated enum CLIConstants {
         /// `qs attachments add` subcommand
         enum Add {
             static let subcommand = "add"
-
-            enum Flag {
-                static let id = "--id"
-            }
         }
 
         /// `qs attachments remove` subcommand
         enum Remove {
             static let subcommand = "remove"
-
-            enum Flag {
-                static let id = "--id"
-            }
         }
     }
 }

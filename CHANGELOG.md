@@ -41,6 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The app now finds the queuestack CLI on Intel Macs.
 - Renamed folders and projects opened through symbolic links are now updated correctly.
 - Bold italic text is highlighted correctly in the editor.
+- The editor now warns if a file was changed outside the app while there are unsaved edits.
+- Templates can be edited and have attachments again, and no longer offer to be closed.
+- Renaming an item no longer loses its attachments.
+- Labels in inline lists and titles with line breaks are read correctly, and saving keeps the indentation of the first line.
+- Items created while a project is loading no longer go missing, and attaching several files in a row no longer loses any.
+- A category filter no longer hides all templates.
 
 ## [1.1.0] - 2026-03-02
 

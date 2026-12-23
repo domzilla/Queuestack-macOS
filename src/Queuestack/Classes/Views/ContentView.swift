@@ -103,7 +103,7 @@ private struct WindowContent: View {
             shouldPresent: self.windowState.hasUnsavedBodyChanges
         ) {
             Button(String(localized: "Save", comment: "Save button")) {
-                self.windowState.saveBodyChanges()
+                self.windowState.saveBodyChangesBeforeClosing()
             }
             .accessibilityIdentifier("WindowContent.saveBeforeClosingButton")
             Button(String(localized: "Discard", comment: "Discard button"), role: .destructive) {

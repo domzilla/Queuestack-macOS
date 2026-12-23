@@ -16,6 +16,8 @@ final class Service {
     private let fileReader = FileReader()
     private let fileWriter = FileWriter()
 
+    private var lastChange: Task<Void, Never>?
+
     init(binaryPath: String = CLIConstants.defaultBinaryPath) {
         self.runner = CLIRunner(binaryPath: binaryPath)
     }
@@ -123,10 +125,27 @@ final class Service {
         }
         guard !changes.isEmpty else { return item }
 
-        return try await self.runReturningItem(
-            [CLIConstants.Update.command, CLIConstants.Update.Flag.id, item.id] + changes,
+        let lines = try await self.runChange(
+            [CLIConstants.Update.command] + self.reference(to: item) + changes,
             in: project
         )
+        // There is no path if the values equal the current ones after the CLI normalized them
+        let path = self.itemPaths(in: lines, of: project).first ?? item.filePath
+        let updatedItem = try self.fileReader.readItem(at: path, project: project)
+        try self.moveAttachments(of: item, to: updatedItem)
+        return updatedItem
+    }
+
+    /// The CLI doesn't rename the attachments directory along with the item
+    private func moveAttachments(of item: Item, to updatedItem: Item) throws {
+        let source = item.attachmentsDirectoryURL
+        let destination = updatedItem.attachmentsDirectoryURL
+        guard
+            source != destination,
+            FileManager.default.fileExists(atPath: source.path),
+            !FileManager.default.fileExists(atPath: destination.path) else { return }
+
+        try FileManager.default.moveItem(at: source, to: destination)
     }
 
     /// Update item body (direct file write, not via CLI)
@@ -137,14 +156,14 @@ final class Service {
 
     func close(item: Item, in project: Project) async throws -> Item {
         try await self.runReturningItem(
-            [CLIConstants.Close.command, CLIConstants.Close.Flag.id, item.id],
+            [CLIConstants.Close.command] + self.reference(to: item),
             in: project
         )
     }
 
     func reopen(item: Item, in project: Project) async throws -> Item {
         try await self.runReturningItem(
-            [CLIConstants.Reopen.command, CLIConstants.Reopen.Flag.id, item.id],
+            [CLIConstants.Reopen.command] + self.reference(to: item),
             in: project
         )
     }
@@ -153,33 +172,47 @@ final class Service {
 
     /// - Parameter attachments: File paths or URLs
     func addAttachments(_ attachments: [String], to item: Item, in project: Project) async throws {
-        try await self.run(
-            [
-                CLIConstants.Attachments.command,
-                CLIConstants.Attachments.Add.subcommand,
-                CLIConstants.Attachments.Add.Flag.id, item.id,
-                CLIConstants.endOfOptions,
-            ] + attachments,
+        try await self.runChange(
+            [CLIConstants.Attachments.command, CLIConstants.Attachments.Add.subcommand]
+                + self.reference(to: item)
+                + [CLIConstants.endOfOptions]
+                + attachments,
             in: project
         )
     }
 
     /// - Parameter indices: 0-based
     func removeAttachments(at indices: [Int], from item: Item, in project: Project) async throws {
-        try await self.run(
-            [
-                CLIConstants.Attachments.command,
-                CLIConstants.Attachments.Remove.subcommand,
-                CLIConstants.Attachments.Remove.Flag.id, item.id,
-            ] + indices.map { String($0 + 1) }, // the CLI counts from 1
+        try await self.runChange(
+            [CLIConstants.Attachments.command, CLIConstants.Attachments.Remove.subcommand]
+                + self.reference(to: item)
+                + indices.map { String($0 + 1) }, // the CLI counts from 1
             in: project
         )
     }
 
     // MARK: - Helpers
 
-    /// - Returns: The non-empty lines of the output
+    /// The CLI doesn't find templates by ID
+    private func reference(to item: Item) -> [String] {
+        item.isTemplate
+            ? [CLIConstants.ItemReference.file, item.filePath.path]
+            : [CLIConstants.ItemReference.id, item.id]
+    }
+
+    /// Runs changes one after another, as two processes changing the same file would overwrite each other
     @discardableResult
+    private func runChange(_ arguments: [String], in project: Project) async throws -> [String] {
+        let previousChange = self.lastChange
+        let change = Task {
+            await previousChange?.value
+            return try await self.run(arguments, in: project)
+        }
+        self.lastChange = Task { _ = try? await change.value }
+        return try await change.value
+    }
+
+    /// - Returns: The non-empty lines of the output
     private func run(_ arguments: [String], in project: Project) async throws -> [String] {
         let result = try await self.runner.run(arguments: arguments, workingDirectory: project.path)
         if let error = result.error {
@@ -190,7 +223,7 @@ final class Service {
 
     /// Runs a command that prints the path of the item it created or changed
     private func runReturningItem(_ arguments: [String], in project: Project) async throws -> Item {
-        let lines = try await self.run(arguments, in: project)
+        let lines = try await self.runChange(arguments, in: project)
         guard let path = self.itemPaths(in: lines, of: project).first else {
             throw CLIRunner.Error(message: String(
                 localized: "Unexpected response from the queuestack CLI",

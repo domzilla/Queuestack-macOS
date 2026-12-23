@@ -26,6 +26,9 @@ final class ProjectState {
 
     private let service: Service
 
+    /// Set if something changed during a load, which may have listed the files before
+    private var needsReload = false
+
     /// Labels fetched from the CLI (includes labels with no active items).
     private var cliLabels: [String] = []
 
@@ -50,8 +53,21 @@ final class ProjectState {
     // MARK: - Loading
 
     func loadItems() async {
-        DZLog("loadItems() starting for project: \(self.project.name)")
+        guard !self.isLoading else {
+            self.needsReload = true
+            return
+        }
+
         self.isLoading = true
+        repeat {
+            self.needsReload = false
+            await self.load()
+        } while self.needsReload
+        self.isLoading = false
+    }
+
+    private func load() async {
+        DZLog("load() starting for project: \(self.project.name)")
         self.error = nil
 
         do {
@@ -70,8 +86,7 @@ final class ProjectState {
             DZErrorLog(error)
         }
 
-        self.isLoading = false
-        DZLog("loadItems() finished with \(self.allItems.count) items")
+        DZLog("load() finished with \(self.allItems.count) items")
     }
 
     /// Refresh only specific items that changed (incremental update).
@@ -104,6 +119,7 @@ final class ProjectState {
     }
 
     private func removeItem(where matches: (Item) -> Bool) {
+        self.needsReload = self.isLoading
         self.openItems.removeAll(where: matches)
         self.closedItems.removeAll(where: matches)
         self.templateItems.removeAll(where: matches)

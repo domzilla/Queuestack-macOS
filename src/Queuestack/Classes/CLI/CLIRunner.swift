@@ -40,7 +40,7 @@ actor CLIRunner {
                         localized: "Command failed with exit code \(self.exitCode)",
                         comment: "Error when qs fails"
                     )
-                    : self.stderr
+                    : String(self.stderr.trimmingPrefix("error: "))
             )
         }
 
@@ -83,8 +83,9 @@ actor CLIRunner {
         process.standardInput = FileHandle.nullDevice
 
         // Not waitUntilExit(): it can miss the exit when called from a concurrency thread
-        let (exited, exit) = AsyncStream<Void>.makeStream()
-        process.terminationHandler = { _ in exit.finish() }
+        let exit = DispatchGroup()
+        exit.enter()
+        process.terminationHandler = { _ in exit.leave() }
 
         DZLog("Running: qs \(arguments.joined(separator: " "))")
 
@@ -94,7 +95,10 @@ actor CLIRunner {
         async let stdoutText = Self.readToEnd(of: stdoutPipe)
         async let stderrText = Self.readToEnd(of: stderrPipe)
         let (stdout, stderr) = await (stdoutText, stderrText)
-        for await _ in exited {}
+        // Has to wait even if the task was cancelled: a running process has no termination status
+        await withCheckedContinuation { continuation in
+            exit.notify(queue: .global()) { continuation.resume() }
+        }
 
         let result = Result(
             stdout: stdout.trimmingCharacters(in: .whitespacesAndNewlines),

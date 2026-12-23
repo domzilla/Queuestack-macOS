@@ -190,7 +190,9 @@ struct ItemDetailView: View {
 
     @ViewBuilder
     private func actionButton(_ item: Item) -> some View {
-        if item.status == .open {
+        if item.isTemplate {
+            EmptyView()
+        } else if item.status == .open {
             Button {
                 self.perform { await self.windowState.close(item) }
             } label: {

@@ -6,6 +6,7 @@
 //  Copyright © 2026 Dominic Rodemer. All rights reserved.
 //
 
+import AppKit
 import DZFoundation
 import Foundation
 
@@ -41,6 +42,8 @@ final class WindowState {
     var editingBodyText: String = ""
     /// The last saved body text (to detect unsaved changes)
     private(set) var savedBodyText: String = ""
+    /// Whether saving would replace a body that was changed externally since the editing started
+    private(set) var hasConflictingBodyChanges = false
 
     var editingBodyItemID: String? {
         self.editingBodyItem?.id
@@ -202,10 +205,11 @@ final class WindowState {
             self.editingBodyItem = item
 
             // Reading a file trims its body, so differing only in outer whitespace isn't an external change
-            guard item.body != self.savedBodyText.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+            guard item.body != Parser.trimmedBody(self.savedBodyText) else { return }
 
-            // Keep local unsaved changes
-            if !self.hasUnsavedBodyChanges {
+            if self.hasUnsavedBodyChanges {
+                self.hasConflictingBodyChanges = true
+            } else {
                 self.editingBodyText = item.body
             }
             self.savedBodyText = item.body
@@ -225,6 +229,7 @@ final class WindowState {
         self.editingProjectState = self.currentProjectState
         self.editingBodyText = item.body
         self.savedBodyText = item.body
+        self.hasConflictingBodyChanges = false
     }
 
     /// Save the current body changes
@@ -239,6 +244,7 @@ final class WindowState {
         do {
             try projectState.updateBody(of: item, to: self.editingBodyText)
             self.savedBodyText = self.editingBodyText
+            self.hasConflictingBodyChanges = false
             return true
         } catch {
             self.presentError(error)
@@ -246,8 +252,34 @@ final class WindowState {
         }
     }
 
+    /// Save before the window closes, which can't be prevented anymore if it fails
+    func saveBodyChangesBeforeClosing() {
+        while !self.saveBodyChanges() {
+            let alert = NSAlert()
+            alert.messageText = String(
+                localized: "Couldn’t Save Changes",
+                comment: "Title of the alert if saving fails"
+            )
+            alert.informativeText = self.errorMessage ?? ""
+            alert.addButton(withTitle: String(localized: "Try Again", comment: "Button to save again after a failure"))
+                .setAccessibilityIdentifier("WindowState.saveAgainButton")
+            alert.addButton(withTitle: String(
+                localized: "Copy Text and Close",
+                comment: "Button to copy text that can't be saved to the clipboard and close the window"
+            ))
+            .setAccessibilityIdentifier("WindowState.copyTextButton")
+
+            if alert.runModal() == .alertSecondButtonReturn {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(self.editingBodyText, forType: .string)
+                return
+            }
+        }
+    }
+
     /// Discard body changes and revert to saved state
     func discardBodyChanges() {
+        self.hasConflictingBodyChanges = false
         self.editingBodyText = self.savedBodyText
     }
 
@@ -288,10 +320,8 @@ final class WindowState {
 
             // Always reload items to ensure fresh data (external tools may have modified files)
             let state = self.services.projectState.state(for: project)
-            if !state.isLoading {
-                Task {
-                    await state.loadItems()
-                }
+            Task {
+                await state.loadItems()
             }
         } else {
             DZLog("No project selected")
