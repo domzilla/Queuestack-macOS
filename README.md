@@ -24,7 +24,7 @@ The app calls the `qs` binary for every operation (list, create, update, search,
 - **Real-time sync** — picks up external changes (CLI, editor, other apps) instantly
 - **Templates** — create and instantiate item templates
 - **Attachments** — attach files or URLs, preview with Quick Look
-- **Multi-window** — open multiple windows, each with independent state
+- **Windows and tabs** — open multiple windows or tabs, each with independent state
 - **Auto-updates** — built-in update mechanism via Sparkle
 
 ## How It Works

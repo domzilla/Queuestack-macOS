@@ -160,6 +160,9 @@
 /* New label placeholder */
 "New label…" = "New label…";
 
+/* Menu item to create new tab */
+"New Tab" = "New Tab";
+
 /* New template sheet title */
 "New Template" = "New Template";
 

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Accessibility labels and identifiers for the sidebar, item list, item detail, attachment and sheet controls, so VoiceOver announces them correctly.
+- Windows can now be organized in tabs: open one with File > New Tab (⌘T) or the plus button in the tab bar.
 
 ### Changed
 - Redesigned the app icon, including a dedicated look for the Dark, Clear and Tinted icon styles.

@@ -17,10 +17,6 @@ struct QueuestackApp: App {
     @State private var updateController = UpdateController()
     @FocusedValue(\.windowState) private var focusedWindowState
 
-    init() {
-        NSWindow.allowsAutomaticWindowTabbing = false
-    }
-
     var body: some Scene {
         WindowGroup(id: "main") {
             ContentView()
@@ -59,7 +55,32 @@ struct QueuestackApp: App {
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .accessibilityIdentifier("QueuestackApp.newWindowButton")
+
+                Button(String(localized: "New Tab", comment: "Menu item to create new tab")) {
+                    self.openTab()
+                }
+                .keyboardShortcut("t", modifiers: [.command])
+                .accessibilityIdentifier("QueuestackApp.newTabButton")
             }
+        }
+    }
+
+    // MARK: Private
+
+    private func openTab() {
+        let action = #selector(NSResponder.newWindowForTab(_:))
+        guard
+            let windowController = NSApp.target(forAction: action) as? NSWindowController,
+            let window = windowController.window else
+        {
+            self.openWindow(id: "main")
+            return
+        }
+
+        // Only creates the window; AppKit adds it as a tab itself just for the tab bar's plus button
+        windowController.newWindowForTab(nil)
+        if let newWindow = NSApp.keyWindow, newWindow != window {
+            window.addTabbedWindow(newWindow, ordered: .above)
         }
     }
 }
