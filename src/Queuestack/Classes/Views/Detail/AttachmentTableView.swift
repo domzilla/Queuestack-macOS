@@ -18,6 +18,7 @@ struct AttachmentTableView {
 
     let attachments: [String]
     let attachmentsDirectoryURL: URL
+    let isEditable: Bool
     let onOpen: (Int) -> Void
     let onDelete: (Set<Int>) -> Void
     let onRevealInFinder: (Int) -> Void
@@ -77,6 +78,7 @@ extension AttachmentTableView: NSViewRepresentable {
     func updateNSView(_: NSScrollView, context: Context) {
         context.coordinator.attachments = self.attachments
         context.coordinator.attachmentsDirectoryURL = self.attachmentsDirectoryURL
+        context.coordinator.isEditable = self.isEditable
         context.coordinator.onOpen = self.onOpen
         context.coordinator.onDelete = self.onDelete
         context.coordinator.onRevealInFinder = self.onRevealInFinder
@@ -98,6 +100,7 @@ extension AttachmentTableView: NSViewRepresentable {
         Coordinator(
             attachments: self.attachments,
             attachmentsDirectoryURL: self.attachmentsDirectoryURL,
+            isEditable: self.isEditable,
             onOpen: self.onOpen,
             onDelete: self.onDelete,
             onRevealInFinder: self.onRevealInFinder,
@@ -111,6 +114,7 @@ extension AttachmentTableView {
     final class Coordinator: NSObject {
         var attachments: [String]
         var attachmentsDirectoryURL: URL
+        var isEditable: Bool
         var onOpen: (Int) -> Void
         var onDelete: (Set<Int>) -> Void
         var onRevealInFinder: (Int) -> Void
@@ -124,6 +128,7 @@ extension AttachmentTableView {
         init(
             attachments: [String],
             attachmentsDirectoryURL: URL,
+            isEditable: Bool,
             onOpen: @escaping (Int) -> Void,
             onDelete: @escaping (Set<Int>) -> Void,
             onRevealInFinder: @escaping (Int) -> Void,
@@ -132,6 +137,7 @@ extension AttachmentTableView {
         ) {
             self.attachments = attachments
             self.attachmentsDirectoryURL = attachmentsDirectoryURL
+            self.isEditable = isEditable
             self.onOpen = onOpen
             self.onDelete = onDelete
             self.onRevealInFinder = onRevealInFinder
@@ -225,7 +231,7 @@ extension AttachmentTableView {
         }
 
         func deleteSelected() {
-            guard let tableView = self.tableView else { return }
+            guard self.isEditable, let tableView = self.tableView else { return }
             let indices = Set(tableView.selectedRowIndexes.map(\.self))
             guard !indices.isEmpty else { return }
             self.onDelete(indices)
@@ -267,7 +273,7 @@ extension AttachmentTableView.Coordinator: NSTableViewDataSource {
     )
         -> NSDragOperation
     {
-        if info.draggingPasteboard.types?.contains(.fileURL) == true {
+        if self.isEditable, info.draggingPasteboard.types?.contains(.fileURL) == true {
             return .copy
         }
         return []
@@ -382,6 +388,8 @@ extension AttachmentTableView.Coordinator: NSMenuDelegate {
         copyItem.target = self
         copyItem.setAccessibilityIdentifier("AttachmentTableView.copyPathItem")
         menu.addItem(copyItem)
+
+        guard self.isEditable else { return }
 
         menu.addItem(NSMenuItem.separator())
 

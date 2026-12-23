@@ -22,6 +22,7 @@ The app calls the `qs` binary for every operation (list, create, update, search,
 - **Filter and search** — filter by status (Open / Closed / Templates), search across all projects
 - **Edit in place** — edit item body, labels, categories, and attachments directly
 - **Real-time sync** — picks up external changes (CLI, editor, other apps) instantly
+- **Remote items** — see items on the git remote before you pull them, and which of yours were closed there
 - **Templates** — create and instantiate item templates
 - **Attachments** — attach files or URLs, preview with Quick Look
 - **Windows and tabs** — open multiple windows or tabs, each with independent state

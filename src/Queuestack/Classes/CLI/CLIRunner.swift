@@ -46,7 +46,7 @@ actor CLIRunner {
         }
 
         var isRemoteUnsupportedResult: Bool {
-            !self.isSuccess && self.stderr.contains(CLIConstants.List.unsupportedRemoteMessage)
+            !self.isSuccess && self.stderr.contains(CLIConstants.unsupportedRemoteMessage)
         }
     }
 

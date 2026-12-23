@@ -107,9 +107,14 @@ struct GlobalSearchResultsList: View {
         Button {
             self.selectItem(item, in: project)
         } label: {
-            Text(item.title)
-                .lineLimit(1)
-                .truncationMode(.tail)
+            HStack(spacing: 6) {
+                Text(item.title)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if item.isRemote {
+                    RemoteBadge()
+                }
+            }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("GlobalSearchResultsList.itemRowButton")

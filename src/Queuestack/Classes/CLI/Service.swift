@@ -58,6 +58,11 @@ final class Service {
         return self.fileReader.readItems(at: paths, project: project)
     }
 
+    func listRemoteTemplates(in project: Project) async throws -> [Item] {
+        let paths = try await self.listRemotePaths(flag: CLIConstants.List.Flag.templates, in: project)
+        return self.fileReader.readItems(at: paths, project: project)
+    }
+
     func listLabels(in project: Project) async throws -> [String] {
         try await self.listNames(flag: CLIConstants.List.Flag.labels, in: project)
     }
@@ -67,17 +72,10 @@ final class Service {
     }
 
     func search(query: String, in project: Project, isClosed: Bool) async throws -> [Item] {
-        var arguments = [
-            CLIConstants.Search.command,
-            CLIConstants.Search.Flag.noInteractive,
-            CLIConstants.Search.Flag.fullText,
-        ]
-        if isClosed {
-            arguments.append(CLIConstants.Search.Flag.closed)
-        }
-        arguments += [CLIConstants.endOfOptions, query]
-
-        let result = try await self.runner.run(arguments: arguments, workingDirectory: project.path)
+        let result = try await self.runner.run(
+            arguments: self.searchArguments(query: query, isClosed: isClosed),
+            workingDirectory: project.path
+        )
         if result.isNoMatchesResult {
             return []
         }
@@ -85,6 +83,21 @@ final class Service {
             throw error
         }
         return self.fileReader.readItems(at: self.itemPaths(in: result.lines, of: project), project: project)
+    }
+
+    /// Finds items that only exist on the git remote, as of the last fetch
+    func searchRemote(query: String, in project: Project, isClosed: Bool) async throws -> [Item] {
+        let paths = try await self.remotePaths(
+            arguments: self.searchArguments(query: query, isClosed: isClosed, isRemote: true),
+            in: project
+        )
+        let items = self.fileReader.readItems(at: paths, project: project)
+        guard isClosed, !items.isEmpty else { return items }
+
+        // The closed ones include remote versions of items that are still open locally
+        let openPaths = try await self.listPaths(flag: CLIConstants.List.Flag.open, in: project)
+        let openIDs = Set(self.fileReader.readItems(at: openPaths, project: project).map(\.id))
+        return items.filter { !openIDs.contains($0.id) }
     }
 
     func createItem(
@@ -294,16 +307,34 @@ final class Service {
     {
         var arguments = [
             CLIConstants.List.command,
-            CLIConstants.List.Flag.remote,
+            CLIConstants.remoteFlag,
             flag,
             CLIConstants.List.Flag.noInteractive,
         ]
         if shouldFetch {
             arguments.append(CLIConstants.List.Flag.fetch)
         }
+        return try await self.remotePaths(arguments: arguments, in: project)
+    }
 
+    private func searchArguments(query: String, isClosed: Bool, isRemote: Bool = false) -> [String] {
+        var arguments = [
+            CLIConstants.Search.command,
+            CLIConstants.Search.Flag.noInteractive,
+            CLIConstants.Search.Flag.fullText,
+        ]
+        if isClosed {
+            arguments.append(CLIConstants.Search.Flag.closed)
+        }
+        if isRemote {
+            arguments.append(CLIConstants.remoteFlag)
+        }
+        return arguments + [CLIConstants.endOfOptions, query]
+    }
+
+    private func remotePaths(arguments: [String], in project: Project) async throws -> [URL] {
         let result = try await self.runner.run(arguments: arguments, workingDirectory: project.path)
-        if result.isRemoteUnsupportedResult {
+        if result.isRemoteUnsupportedResult || result.isNoMatchesResult {
             return []
         }
         if let error = result.error {

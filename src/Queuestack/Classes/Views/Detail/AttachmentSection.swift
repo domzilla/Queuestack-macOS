@@ -50,42 +50,48 @@ struct AttachmentSection: View {
 
             Spacer()
 
-            Menu {
-                Button {
-                    self.pickFile()
-                } label: {
-                    HStack {
-                        Image(systemName: "doc")
-                        Text(String(localized: "Add File…", comment: "Add file attachment menu item"))
-                    }
-                }
-                .accessibilityIdentifier("AttachmentSection.addFileButton")
-
-                Button {
-                    self.isShowingURLAlert = true
-                } label: {
-                    HStack {
-                        Image(systemName: "link")
-                        Text(String(localized: "Add URL…", comment: "Add URL attachment menu item"))
-                    }
-                }
-                .accessibilityIdentifier("AttachmentSection.addURLButton")
-            } label: {
-                Image(systemName: "plus.circle")
-                    .foregroundStyle(.secondary)
+            if !self.item.isRemote {
+                self.addMenu
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .disabled(self.runningOperations > 0)
-            .accessibilityLabel(Text(
-                "Add attachment",
-                tableName: "Accessibility",
-                bundle: .main,
-                comment: "Accessibility label for the menu that adds a file or URL attachment"
-            ))
-            .accessibilityIdentifier("AttachmentSection.addMenu")
         }
+    }
+
+    private var addMenu: some View {
+        Menu {
+            Button {
+                self.pickFile()
+            } label: {
+                HStack {
+                    Image(systemName: "doc")
+                    Text(String(localized: "Add File…", comment: "Add file attachment menu item"))
+                }
+            }
+            .accessibilityIdentifier("AttachmentSection.addFileButton")
+
+            Button {
+                self.isShowingURLAlert = true
+            } label: {
+                HStack {
+                    Image(systemName: "link")
+                    Text(String(localized: "Add URL…", comment: "Add URL attachment menu item"))
+                }
+            }
+            .accessibilityIdentifier("AttachmentSection.addURLButton")
+        } label: {
+            Image(systemName: "plus.circle")
+                .foregroundStyle(.secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(self.runningOperations > 0)
+        .accessibilityLabel(Text(
+            "Add attachment",
+            tableName: "Accessibility",
+            bundle: .main,
+            comment: "Accessibility label for the menu that adds a file or URL attachment"
+        ))
+        .accessibilityIdentifier("AttachmentSection.addMenu")
     }
 
     private func attachmentURL(for attachment: String) -> URL {
@@ -204,6 +210,7 @@ struct AttachmentSection: View {
                 AttachmentTableView(
                     attachments: self.item.attachments,
                     attachmentsDirectoryURL: self.item.attachmentsDirectoryURL,
+                    isEditable: !self.item.isRemote,
                     onOpen: { self.openAttachment(at: $0) },
                     onDelete: { self.deleteAttachments(at: $0) },
                     onRevealInFinder: { self.revealInFinder(at: $0) },

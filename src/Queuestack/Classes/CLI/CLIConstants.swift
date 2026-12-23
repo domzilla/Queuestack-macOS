@@ -68,11 +68,14 @@ nonisolated enum CLIConstants {
     /// Everything after it is a value, even if it starts with a dash
     static let endOfOptions = "--"
 
+    /// `list` and `search` only print remote items then
+    static let remoteFlag = "--remote"
+
+    /// Versions of the CLI without support for remote items reject the flag
+    static let unsupportedRemoteMessage = "unexpected argument '\(Self.remoteFlag)'"
+
     enum List {
         static let command = "list"
-
-        /// Versions of the CLI without support for remote items reject the flag
-        static let unsupportedRemoteMessage = "unexpected argument '\(Flag.remote)'"
 
         /// Printed instead of the labels or categories if there are none
         static let emptyMessages = ["No labels found.", "No categories found."]
@@ -83,7 +86,6 @@ nonisolated enum CLIConstants {
             static let templates = "--templates"
             static let labels = "--labels"
             static let categories = "--categories"
-            static let remote = "--remote"
             static let fetch = "--fetch"
             static let noInteractive = "--no-interactive"
         }

@@ -38,7 +38,7 @@ struct ItemListView: View {
     @ViewBuilder
     private func itemListContent(_ projectState: ProjectState) -> some View {
         // Reloading keeps the items on screen, and with them any sheet presented by the table
-        if projectState.isLoading, projectState.allItems.isEmpty {
+        if projectState.isLoading, !projectState.hasLoaded {
             self.loadingView
         } else if let error = projectState.error, projectState.allItems.isEmpty {
             self.errorView(error)

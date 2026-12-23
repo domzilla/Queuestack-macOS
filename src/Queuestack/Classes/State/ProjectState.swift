@@ -26,6 +26,12 @@ final class ProjectState {
 
     private(set) var error: (any Error)?
 
+    /// Whether the local items were loaded at least once
+    private(set) var hasLoaded = false
+
+    /// Whether a refresh requested by the user is running, as opposed to one in the background
+    private(set) var isRefreshing = false
+
     private let service: Service
 
     private static let fetchInterval: Duration = .seconds(60)
@@ -92,6 +98,9 @@ final class ProjectState {
 
     /// Reloads the local items and fetches the remote ones, no matter when that was done last
     func refresh() async throws {
+        self.isRefreshing = true
+        defer { self.isRefreshing = false }
+
         await self.loadItems()
         if let error = self.error {
             throw error
@@ -112,6 +121,16 @@ final class ProjectState {
         } catch {
             DZErrorLog(error)
         }
+    }
+
+    /// Adds search results, which can be newer than the last loaded items if something else fetched them
+    func addRemoteItems(_ items: [Item]) {
+        let ids = Set(items.map(\.id))
+        self.setRemoteItems(
+            self.remoteItems.filter { !ids.contains($0.id) } + items,
+            closedOnRemoteIDs: self.closedOnRemoteIDs
+        )
+        self.updateLabelsAndCategories()
     }
 
     func refreshItems(at paths: [String]) {
@@ -201,8 +220,9 @@ final class ProjectState {
             self.templateItems = items.filter(\.isTemplate)
             self.openItems = items.filter { !$0.isTemplate && $0.status == .open }
             self.closedItems = items.filter { !$0.isTemplate && $0.status == .closed }
-            self.removePulledItems()
+            self.setRemoteItems(self.remoteItems, closedOnRemoteIDs: self.closedOnRemoteIDs)
             self.updateLabelsAndCategories()
+            self.hasLoaded = true
         } catch {
             self.error = error
             DZErrorLog(error)
@@ -230,17 +250,16 @@ final class ProjectState {
 
     private func loadRemoteItems(shouldFetch: Bool) async throws {
         let items = try await self.service.loadRemoteItems(in: self.project, shouldFetch: shouldFetch)
-        self.closedOnRemoteIDs = Set(items.filter { $0.status == .closed }.map(\.id))
-        self.remoteItems = items
-        self.removePulledItems()
+        self.setRemoteItems(items, closedOnRemoteIDs: Set(items.filter { $0.status == .closed }.map(\.id)))
         self.updateLabelsAndCategories()
     }
 
     /// Local items replace their remote versions. Closed ones aren't flagged if they are reopened.
-    private func removePulledItems() {
+    private func setRemoteItems(_ items: [Item], closedOnRemoteIDs: Set<String>) {
+        // Assigned once instead of changed in place, so that views only update if there is a difference
         let localIDs = Set(self.allItems.map(\.id))
-        self.remoteItems.removeAll { localIDs.contains($0.id) }
-        self.closedOnRemoteIDs.subtract(self.closedItems.map(\.id))
+        self.remoteItems = items.filter { !localIDs.contains($0.id) }
+        self.closedOnRemoteIDs = closedOnRemoteIDs.subtracting(self.closedItems.map(\.id))
     }
 
     /// Adds the item or replaces its previous version, which may have had another status

@@ -58,6 +58,9 @@
 /* Empty closed items description */
 "Closed items will appear here." = "Closed items will appear here.";
 
+/* Tooltip for the mark on open items that were closed on the git remote */
+"Closed on the git remote" = "Closed on the git remote";
+
 /* Error when qs fails */
 "Command failed with exit code %d" = "Command failed with exit code %d";
 
@@ -205,6 +208,9 @@
 /* OK button */
 "OK" = "OK";
 
+/* Tooltip for the badge on items that only exist on the git remote */
+"Only on the git remote" = "Only on the git remote";
+
 /* Global search scope: open items; Open filter option */
 "Open" = "Open";
 
@@ -219,6 +225,12 @@
 
 /* Quick Look button tooltip */
 "Quick Look" = "Quick Look";
+
+/* Menu item to reload local and remote items */
+"Refresh" = "Refresh";
+
+/* Tooltip for refresh button */
+"Refresh local and remote items" = "Refresh local and remote items";
 
 /* Context menu */
 "Remove" = "Remove";
@@ -267,6 +279,12 @@
 
 /* Sidebar load error alert message */
 "The sidebar data could not be read. Your projects are safe, but you may need to re-add them." = "The sidebar data could not be read. Your projects are safe, but you may need to re-add them.";
+
+/* Note in the detail view of an item that can't be changed */
+"This item is only on the git remote. Pull it to make changes." = "This item is only on the git remote. Pull it to make changes.";
+
+/* Note in the detail view of an item that is still open locally */
+"This item was closed on the git remote." = "This item was closed on the git remote.";
 
 /* Title field label */
 "Title" = "Title";

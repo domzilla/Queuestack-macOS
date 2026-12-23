@@ -11,6 +11,7 @@ import SwiftUI
 
 struct MarkdownTextView {
     @Binding var text: String
+    let isEditable: Bool
     var onSave: () -> Void
 
     final class Coordinator: NSObject {
@@ -52,7 +53,7 @@ extension MarkdownTextView: NSViewRepresentable {
         textView.font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         textView.textColor = .labelColor
         textView.drawsBackground = false
-        textView.isEditable = true
+        textView.isEditable = self.isEditable
         textView.isSelectable = true
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
@@ -79,6 +80,12 @@ extension MarkdownTextView: NSViewRepresentable {
         guard let textView = scrollView.documentView as? MarkdownNSTextView else { return }
 
         textView.onSave = self.onSave
+
+        if textView.isEditable != self.isEditable {
+            textView.isEditable = self.isEditable
+            // Undo changes the text even if it isn't editable
+            context.coordinator.undoManager.removeAllActions()
+        }
 
         // Only push external changes (avoid loop from our own textDidChange)
         if !context.coordinator.isUpdating, textView.string != self.text {

@@ -9,6 +9,8 @@
 import SwiftUI
 
 struct ItemRow: View {
+    @Environment(WindowState.self) private var windowState
+
     let item: Item
 
     var body: some View {
@@ -33,6 +35,11 @@ struct ItemRow: View {
                 .lineLimit(1)
                 .accessibilityIdentifier("ItemRow.titleLabel")
             Spacer(minLength: 0)
+            if self.item.isRemote {
+                RemoteBadge()
+            } else if self.windowState.currentProjectState?.isClosedOnRemote(self.item) == true {
+                self.closedOnRemoteIndicator
+            }
             if !self.item.attachments.isEmpty {
                 Image(systemName: "paperclip")
                     .foregroundStyle(.secondary)
@@ -46,6 +53,23 @@ struct ItemRow: View {
                     .accessibilityIdentifier("ItemRow.attachmentIndicator")
             }
         }
+    }
+
+    private var closedOnRemoteIndicator: some View {
+        Image(systemName: "archivebox")
+            .foregroundStyle(.secondary)
+            .font(.caption)
+            .help(String(
+                localized: "Closed on the git remote",
+                comment: "Tooltip for the mark on open items that were closed on the git remote"
+            ))
+            .accessibilityLabel(Text(
+                "Closed on the git remote",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the mark on open items that were closed on the git remote"
+            ))
+            .accessibilityIdentifier("ItemRow.closedOnRemoteIndicator")
     }
 
     private var labelsLine: some View {
@@ -139,4 +163,5 @@ struct ItemRow: View {
         ))
     }
     .listStyle(.inset)
+    .environment(WindowState(services: AppServices()))
 }

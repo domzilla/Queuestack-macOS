@@ -12,6 +12,8 @@ import SwiftUI
 struct ItemBody: View {
     @Environment(WindowState.self) private var windowState
 
+    let isEditable: Bool
+
     var body: some View {
         @Bindable var windowState = self.windowState
 
@@ -30,6 +32,7 @@ struct ItemBody: View {
 
             MarkdownTextView(
                 text: $windowState.editingBodyText,
+                isEditable: self.isEditable,
                 onSave: { self.windowState.saveBodyChanges() }
             )
             .background(.quaternary.opacity(0.5))
@@ -90,7 +93,7 @@ struct ItemBody: View {
 }
 
 #Preview {
-    ItemBody()
+    ItemBody(isEditable: true)
         .environment(WindowState(services: AppServices()))
         .padding()
 }

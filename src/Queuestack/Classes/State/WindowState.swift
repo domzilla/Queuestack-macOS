@@ -119,6 +119,13 @@ final class WindowState {
         return self.editingProjectState?.allItems.first { $0.id == editingBodyItem.id } ?? editingBodyItem
     }
 
+    /// Whether the local version is still being edited, although only the remote one is left. Undoing all changes
+    /// doesn't end this, as they can be redone.
+    var isEditingRemovedItem: Bool {
+        guard let editingBodyItem = self.editingBodyItem, let selectedItem = self.selectedItem else { return false }
+        return editingBodyItem.id == selectedItem.id && !editingBodyItem.isRemote && selectedItem.isRemote
+    }
+
     var hasUnsavedBodyChanges: Bool {
         self.editingBodyItem != nil && self.editingBodyText != self.savedBodyText
     }
@@ -149,16 +156,21 @@ final class WindowState {
     var filteredItems: [Item] {
         guard let projectState = self.currentProjectState else { return [] }
 
+        let remoteItems = projectState.remoteItems
         let items: [Item] = switch self.filter.mode {
         case .open:
-            projectState.openItems
+            projectState.openItems + remoteItems.filter { !$0.isTemplate && $0.status == .open }
         case .closed:
-            projectState.closedItems
+            projectState.closedItems + remoteItems.filter { !$0.isTemplate && $0.status == .closed }
         case .templates:
-            projectState.templateItems
+            projectState.templateItems + remoteItems.filter(\.isTemplate)
         }
 
         return items.filter { self.filter.matches($0) }.sorted { $0.id < $1.id }
+    }
+
+    var canRefresh: Bool {
+        self.currentProjectState?.isRefreshing == false
     }
 
     var allProjects: [Project] {
@@ -344,20 +356,19 @@ final class WindowState {
 
         for project in self.allProjects {
             do {
-                let items: [Item]
-                switch self.globalSearchScope {
+                async let remoteResults = self.searchRemoteItems(query: query, in: project)
+                let localItems = switch self.globalSearchScope {
                 case .open:
-                    items = try await self.services.service.search(query: query, in: project, isClosed: false)
+                    try await self.services.service.search(query: query, in: project, isClosed: false)
                 case .closed:
-                    items = try await self.services.service.search(query: query, in: project, isClosed: true)
+                    try await self.services.service.search(query: query, in: project, isClosed: true)
                 case .template:
-                    // CLI doesn't support template search, filter client-side
-                    let allTemplates = try await self.services.service.listTemplates(in: project)
-                    items = allTemplates.filter {
-                        $0.title.localizedCaseInsensitiveContains(query)
-                            || $0.body.localizedCaseInsensitiveContains(query)
-                    }
+                    try await self.templates(self.services.service.listTemplates(in: project), matching: query)
                 }
+                let remoteItems = await remoteResults
+                // Not when selecting a result, as newer versions may have been loaded by then
+                self.services.projectState.states[project.id]?.addRemoteItems(remoteItems)
+                let items = (localItems + remoteItems).sorted { $0.id < $1.id }
 
                 DZLog("Search in \(project.name): found \(items.count) items")
                 if !items.isEmpty {
@@ -377,6 +388,11 @@ final class WindowState {
     }
 
     func navigateToSearchResult(_ item: Item, in project: Project) {
+        let projectState = self.services.projectState.state(for: project)
+        if item.isRemote, projectState.item(withID: item.id) == nil {
+            projectState.addRemoteItems([item])
+        }
+
         if self.selectedProjectID == project.id {
             self.selectedItemID = item.id
         } else {
@@ -430,6 +446,32 @@ final class WindowState {
         }
         if self.selectedItemID == item.id {
             self.clearItemSelection()
+        }
+    }
+
+    // MARK: Private
+
+    /// The local results are shown even if this fails
+    private func searchRemoteItems(query: String, in project: Project) async -> [Item] {
+        do {
+            return switch self.globalSearchScope {
+            case .open:
+                try await self.services.service.searchRemote(query: query, in: project, isClosed: false)
+            case .closed:
+                try await self.services.service.searchRemote(query: query, in: project, isClosed: true)
+            case .template:
+                try await self.templates(self.services.service.listRemoteTemplates(in: project), matching: query)
+            }
+        } catch {
+            DZErrorLog(error)
+            return []
+        }
+    }
+
+    /// The CLI can't search templates
+    private func templates(_ templates: [Item], matching query: String) -> [Item] {
+        templates.filter {
+            $0.title.localizedCaseInsensitiveContains(query) || $0.body.localizedCaseInsensitiveContains(query)
         }
     }
 }

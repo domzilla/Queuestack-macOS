@@ -52,7 +52,7 @@ struct ItemDetailView: View {
 
     private var displayedItem: Item? {
         // If we're editing an item and there are unsaved changes, show that item, even if its file is gone
-        if self.windowState.hasUnsavedBodyChanges {
+        if self.windowState.hasUnsavedBodyChanges || self.windowState.isEditingRemovedItem {
             return self.windowState.currentEditingItem
         }
         return self.windowState.selectedItem
@@ -97,7 +97,7 @@ struct ItemDetailView: View {
             Divider()
 
             VSplitView {
-                ItemBody()
+                ItemBody(isEditable: !item.isRemote)
                     .padding()
 
                 VStack(spacing: 0) {
@@ -172,14 +172,41 @@ struct ItemDetailView: View {
                     .accessibilityIdentifier("ItemDetailView.authorLabel")
             }
             .font(.caption)
+
+            self.remoteNote(item)
         }
         .padding()
         .background(.bar)
     }
 
     @ViewBuilder
+    private func remoteNote(_ item: Item) -> some View {
+        if item.isRemote {
+            SwiftUI.Label(
+                String(
+                    localized: "This item is only on the git remote. Pull it to make changes.",
+                    comment: "Note in the detail view of an item that can't be changed"
+                ),
+                systemImage: "cloud"
+            )
+            .font(.callout)
+            .accessibilityIdentifier("ItemDetailView.remoteLabel")
+        } else if self.windowState.currentProjectState?.isClosedOnRemote(item) == true {
+            SwiftUI.Label(
+                String(
+                    localized: "This item was closed on the git remote.",
+                    comment: "Note in the detail view of an item that is still open locally"
+                ),
+                systemImage: "archivebox"
+            )
+            .font(.callout)
+            .accessibilityIdentifier("ItemDetailView.closedOnRemoteLabel")
+        }
+    }
+
+    @ViewBuilder
     private func actionButton(_ item: Item) -> some View {
-        if item.isTemplate {
+        if item.isTemplate || item.isRemote {
             EmptyView()
         } else if item.status == .open {
             Button {

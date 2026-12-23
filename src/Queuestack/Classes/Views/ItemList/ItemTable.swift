@@ -35,7 +35,8 @@ struct ItemTable: View {
         .contextMenu(forSelectionType: String.self) { selectedIDs in
             if
                 let itemID = selectedIDs.first,
-                let item = self.windowState.currentProjectState?.item(withID: itemID)
+                let item = self.windowState.currentProjectState?.item(withID: itemID),
+                !item.isRemote
             {
                 self.itemContextMenu(item)
             }

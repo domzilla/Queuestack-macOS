@@ -49,7 +49,7 @@ The mirror location `.git/queuestack/remote/<commit>/` was recommended over `~/L
 - [x] 261223-1DZQ8XE — qs: Add --remote and --fetch to list and search
 - [x] 261223-1DZQSZY — qs: Show remote items in the TUI
 - [x] 261223-1DZQQYF — App: Load remote items through qs
-- [ ] 261223-1DZQ74M — App: Show remote items read-only with a badge
+- [x] 261223-1DZQ74M — App: Show remote items read-only with a badge
 - [ ] 261223-1DZQS6P — Verify remote items end-to-end
 
 ### Release

@@ -64,6 +64,17 @@ struct QueuestackApp: App {
                 .keyboardShortcut("t", modifiers: [.command])
                 .accessibilityIdentifier("QueuestackApp.newTabButton")
             }
+
+            CommandGroup(before: .toolbar) {
+                Button(String(localized: "Refresh", comment: "Menu item to reload local and remote items")) {
+                    Task { await self.focusedWindowState?.refresh() }
+                }
+                .keyboardShortcut("r", modifiers: [.command])
+                .disabled(self.focusedWindowState?.canRefresh != true)
+                .accessibilityIdentifier("QueuestackApp.refreshButton")
+
+                Divider()
+            }
         }
     }
 

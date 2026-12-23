@@ -3,10 +3,11 @@ id: '261223-1DZQ74M'
 title: 'App: Show remote items read-only with a badge'
 author: Dominic Rodemer
 created_at: '2026-12-23T13:04:55.532546Z'
-status: open
+status: closed
 labels:
 - feature
 ---
+
 
 Part of master 261223-1DZQSAE. Depends on 261223-1DZQQYF.
 

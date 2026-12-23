@@ -33,6 +33,9 @@ struct WindowContent: View {
                 ToolbarItem(placement: .navigation) {
                     self.newItemButton
                 }
+                ToolbarItem(placement: .navigation) {
+                    self.refreshButton
+                }
             }
             .sheet(item: self.$windowState.presentedSheet) { sheet in
                 NewItemSheet(isTemplate: sheet == .newTemplate)
@@ -97,6 +100,41 @@ struct WindowContent: View {
             comment: "Accessibility label for the toolbar button that creates a new item"
         ))
         .accessibilityIdentifier("WindowContent.newItemButton")
+    }
+
+    private var refreshButton: some View {
+        let isRefreshing = self.windowState.currentProjectState?.isRefreshing == true
+
+        return Button {
+            Task { await self.windowState.refresh() }
+        } label: {
+            Image(systemName: "arrow.clockwise")
+                .opacity(isRefreshing ? 0 : 1)
+                .overlay {
+                    if isRefreshing {
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityHidden(true)
+                    }
+                }
+        }
+        .disabled(!self.windowState.canRefresh)
+        .help(String(localized: "Refresh local and remote items", comment: "Tooltip for refresh button"))
+        .accessibilityLabel(Text(
+            "Refresh",
+            tableName: "Accessibility",
+            bundle: .main,
+            comment: "Accessibility label for the toolbar button that reloads local and remote items"
+        ))
+        .accessibilityValue(
+            isRefreshing ? Text(
+                "In progress",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility value of the refresh button while a refresh is running"
+            ) : Text(verbatim: "")
+        )
+        .accessibilityIdentifier("WindowContent.refreshButton")
     }
 
     @ViewBuilder
