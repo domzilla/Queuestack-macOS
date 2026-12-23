@@ -3,10 +3,11 @@ id: '261223-1DZQSYS'
 title: 'qs: Mirror the upstream stack and fetch without prompting'
 author: Dominic Rodemer
 created_at: '2026-12-23T13:04:55.486671Z'
-status: open
+status: closed
 labels:
 - feature
 ---
+
 
 Part of master 261223-1DZQSAE. Depends on 261223-1E6BAY8, which may have moved code named here. Repo: `~/GIT/Projects/CLI/queuestack`.
 

@@ -45,7 +45,7 @@ The mirror location `.git/queuestack/remote/<commit>/` was recommended over `~/L
 ### Sub-items
 
 - [x] 261223-1E6BAY8 — qs: Review the whole codebase and fix the findings
-- [ ] 261223-1DZQSYS — qs: Mirror the upstream stack and fetch without prompting
+- [x] 261223-1DZQSYS — qs: Mirror the upstream stack and fetch without prompting
 - [ ] 261223-1DZQ8XE — qs: Add --remote and --fetch to list and search
 - [ ] 261223-1DZQSZY — qs: Show remote items in the TUI
 - [ ] 261223-1DZQQYF — App: Load remote items through qs
