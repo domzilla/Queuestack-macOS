@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Titles and labels containing quotes are displayed correctly.
 - Discarding edits now restores the current file content if the item was also changed outside the app.
 - Cancelling a project change no longer selects the search result later on.
+- Unsaved edits can now be saved when the project is deselected or removed.
+- Saving right after an item was moved outside the app no longer creates a duplicate.
 
 ## [1.1.0] - 2026-03-02
 

@@ -264,11 +264,7 @@ final class ProjectState {
     }
 
     func updateBody(of item: Item, to newBody: String) throws {
-        try self.service.updateBody(of: item, to: newBody)
-
-        // Update the in-memory item immediately
-        var updatedItem = item
-        updatedItem.body = newBody
+        let updatedItem = try self.service.updateBody(of: item, to: newBody, in: self.project)
         self.updateOrAddItem(updatedItem)
     }
 

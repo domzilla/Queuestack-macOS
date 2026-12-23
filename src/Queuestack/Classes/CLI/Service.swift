@@ -283,8 +283,9 @@ final class Service {
     }
 
     /// Update item body (direct file write, not via CLI)
-    func updateBody(of item: Item, to newBody: String) throws {
-        try self.fileWriter.updateBody(of: item, newBody: newBody)
+    func updateBody(of item: Item, to newBody: String, in project: Project) throws -> Item {
+        let path = try self.fileWriter.updateBody(of: item, newBody: newBody, in: project)
+        return try self.fileReader.readItem(at: path, project: project)
     }
 
     // MARK: - Close / Reopen

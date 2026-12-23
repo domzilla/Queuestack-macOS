@@ -20,12 +20,15 @@ struct FileWriter {
     private let parser = Parser()
 
     /// Update the body of an item file, preserving frontmatter. Recreates the file if it was deleted externally.
-    func updateBody(of item: Item, newBody: String) throws {
+    /// - Returns: The path written to, which differs from the item's if the file was moved externally
+    func updateBody(of item: Item, newBody: String, in project: Project) throws -> URL {
+        let path = self.currentPath(of: item, in: project)
         let frontmatter: String
-        if FileManager.default.fileExists(atPath: item.filePath.path) {
-            let content = try String(contentsOf: item.filePath, encoding: .utf8)
+
+        if let path {
+            let content = try String(contentsOf: path, encoding: .utf8)
             guard let parts = self.parser.splitFrontmatter(from: content) else {
-                throw Error(message: "Invalid frontmatter in \(item.filePath.lastPathComponent)")
+                throw Error(message: "Invalid frontmatter in \(path.lastPathComponent)")
             }
             frontmatter = parts.frontmatter
         } else {
@@ -36,70 +39,21 @@ struct FileWriter {
             )
         }
 
-        let newContent = "\(frontmatter)\n\n\(newBody)\n"
-
-        try newContent.write(to: item.filePath, atomically: true, encoding: .utf8)
+        let targetPath = path ?? item.filePath
+        try "\(frontmatter)\n\n\(newBody)\n".write(to: targetPath, atomically: true, encoding: .utf8)
+        return targetPath
     }
 
-    /// Update multiple fields in the frontmatter and body
-    func updateItem(at path: URL, title: String?, labels: [String]?, body: String?) throws {
-        let content = try String(contentsOf: path, encoding: .utf8)
-
-        let components = content.components(separatedBy: CLIConstants.FileConventions.frontmatterDelimiter)
-        guard components.count >= 3 else {
-            throw Error(message: "Invalid frontmatter in \(path.lastPathComponent)")
+    /// Closing, reopening, renaming and changing the category move the file, which the watcher reports with a delay
+    private func currentPath(of item: Item, in project: Project) -> URL? {
+        if FileManager.default.fileExists(atPath: item.filePath.path) {
+            return item.filePath
         }
 
-        var frontmatterLines = components[1].components(separatedBy: .newlines)
-        let existingBody = components.dropFirst(2).joined(separator: "---")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        // Update title if provided
-        if let title {
-            for i in frontmatterLines.indices {
-                if frontmatterLines[i].trimmingCharacters(in: .whitespaces).hasPrefix("title:") {
-                    frontmatterLines[i] = "title: \(title)"
-                    break
-                }
-            }
+        let files = FileManager.default.enumerator(at: project.stackURL, includingPropertiesForKeys: nil)
+        return files?.lazy.compactMap { $0 as? URL }.first {
+            $0.pathExtension == CLIConstants.FileConventions.markdownExtension && $0.lastPathComponent
+                .hasPrefix(item.id)
         }
-
-        // Update labels if provided
-        if let labels {
-            // Remove existing labels section
-            var inLabels = false
-            frontmatterLines = frontmatterLines.filter { line in
-                let trimmed = line.trimmingCharacters(in: .whitespaces)
-                if trimmed.hasPrefix("labels:") {
-                    inLabels = true
-                    return false
-                }
-                if inLabels, trimmed.hasPrefix("- ") {
-                    return false
-                }
-                if inLabels, !trimmed.isEmpty, !trimmed.hasPrefix("- ") {
-                    inLabels = false
-                }
-                return true
-            }
-
-            // Add new labels section before status line
-            if
-                !labels.isEmpty,
-                let statusIndex = frontmatterLines
-                    .firstIndex(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("status:") })
-            {
-                var labelsSection = ["labels:"]
-                labelsSection += labels.map { "- \($0)" }
-                frontmatterLines.insert(contentsOf: labelsSection, at: statusIndex)
-            }
-        }
-
-        let finalBody = body ?? existingBody
-        let newFrontmatter = frontmatterLines.joined(separator: "\n")
-        let delimiter = CLIConstants.FileConventions.frontmatterDelimiter
-        let newContent = "\(delimiter)\(newFrontmatter)\(delimiter)\n\n\(finalBody)\n"
-
-        try newContent.write(to: path, atomically: true, encoding: .utf8)
     }
 }

@@ -73,12 +73,10 @@ struct ProjectSidebar: View {
             .unsavedChangesAlert(isPresented: self.$showingUnsavedAlert) { action in
                 switch action {
                 case .save:
-                    self.windowState.saveBodyChanges()
-                    // Still unsaved if writing the file failed
-                    if self.windowState.hasUnsavedBodyChanges {
-                        self.revertProjectSelection()
-                    } else {
+                    if self.windowState.saveBodyChanges() {
                         self.commitPendingProjectSelection()
+                    } else {
+                        self.revertProjectSelection()
                     }
                 case .discard:
                     self.windowState.discardBodyChanges()
@@ -96,7 +94,7 @@ struct ProjectSidebar: View {
         }
 
         // If we're in the middle of handling unsaved changes, ignore further changes
-        if self.pendingProjectID != nil {
+        if self.showingUnsavedAlert {
             return
         }
 
@@ -113,9 +111,10 @@ struct ProjectSidebar: View {
     }
 
     private func commitPendingProjectSelection() {
-        guard let pendingID = self.pendingProjectID else { return }
+        let pendingID = self.pendingProjectID // nil if the project was deselected or removed
         // Clear first to allow onChange to proceed normally
         self.pendingProjectID = nil
+        self.showingUnsavedAlert = false
         self.windowState.clearBodyEditing()
         self.windowState.selectedProjectID = pendingID
     }

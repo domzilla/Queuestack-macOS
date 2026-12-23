@@ -34,15 +34,9 @@ struct Parser {
     /// Splits off the frontmatter, delimiter lines included. Only whole `---` lines are delimiters, since values
     /// like the title may contain `---` too.
     func splitFrontmatter(from content: String) -> (frontmatter: String, body: String)? {
-        let pattern = #"\A\s*---[ \t]*\r?\n[\s\S]*?\n---[ \t]*(?=\r?\n|\z)"#
-        // Not String.range(of:): it treats CRLF as a single character that `\n` doesn't match
-        guard
-            let regex = try? NSRegularExpression(pattern: pattern),
-            let match = regex.firstMatch(in: content, range: NSRange(content.startIndex..., in: content)),
-            let range = Range(match.range, in: content) else
-        {
-            return nil
-        }
+        // Scalar semantics: by default CRLF is a single character that `\n` doesn't match
+        let pattern = #/\A\s*---[ \t]*\r?\n[\s\S]*?\n---[ \t]*(?=\r?\n|\z)/#.matchingSemantics(.unicodeScalar)
+        guard let range = content.firstMatch(of: pattern)?.range else { return nil }
         return (String(content[range]), String(content[range.upperBound...]))
     }
 

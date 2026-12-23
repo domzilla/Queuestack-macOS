@@ -35,6 +35,8 @@ final class WindowState {
 
     /// The item whose body is currently being edited, as last read from disk
     private(set) var editingBodyItem: Item?
+    /// Kept separately because the project may get deselected or removed while there are unsaved changes
+    private var editingProjectState: ProjectState?
     /// The current body text being edited
     var editingBodyText: String = ""
     /// The last saved body text (to detect unsaved changes)
@@ -42,6 +44,12 @@ final class WindowState {
 
     var editingBodyItemID: String? {
         self.editingBodyItem?.id
+    }
+
+    /// The current state of the edited item, or its last known state if its file was deleted externally
+    var currentEditingItem: Item? {
+        guard let editingBodyItem = self.editingBodyItem else { return nil }
+        return self.editingProjectState?.item(withID: editingBodyItem.id) ?? editingBodyItem
     }
 
     var hasUnsavedBodyChanges: Bool {
@@ -178,8 +186,13 @@ final class WindowState {
 
         if self.editingBodyItem == nil {
             self.startEditingBody(for: item)
-        } else {
-            self.syncBodyWithItem(item)
+        } else if self.editingBodyItemID == item.id {
+            // Keep local unsaved changes
+            if !self.hasUnsavedBodyChanges {
+                self.editingBodyText = item.body
+            }
+            self.editingBodyItem = item
+            self.savedBodyText = item.body
         }
     }
 
@@ -193,25 +206,27 @@ final class WindowState {
     /// Start editing an item's body
     func startEditingBody(for item: Item) {
         self.editingBodyItem = item
+        self.editingProjectState = self.currentProjectState
         self.editingBodyText = item.body
         self.savedBodyText = item.body
     }
 
     /// Save the current body changes
-    func saveBodyChanges() {
+    /// - Returns: `false` if there still are unsaved changes because writing the file failed
+    @discardableResult
+    func saveBodyChanges() -> Bool {
         guard
             self.hasUnsavedBodyChanges,
-            let editingItem = self.editingBodyItem,
-            let projectState = self.currentProjectState else { return }
-
-        // Falls back to the last known item if its file was deleted externally
-        let item = projectState.item(withID: editingItem.id) ?? editingItem
+            let item = self.currentEditingItem,
+            let projectState = self.editingProjectState else { return !self.hasUnsavedBodyChanges }
 
         do {
             try projectState.updateBody(of: item, to: self.editingBodyText)
             self.savedBodyText = self.editingBodyText
+            return true
         } catch {
             DZErrorLog(error)
+            return false
         }
     }
 
@@ -223,19 +238,9 @@ final class WindowState {
     /// Clear body editing state (when switching items after save/discard)
     func clearBodyEditing() {
         self.editingBodyItem = nil
+        self.editingProjectState = nil
         self.editingBodyText = ""
         self.savedBodyText = ""
-    }
-
-    /// Sync editing state with an externally updated item, keeping local unsaved changes
-    private func syncBodyWithItem(_ item: Item) {
-        guard self.editingBodyItemID == item.id else { return }
-
-        if !self.hasUnsavedBodyChanges {
-            self.editingBodyText = item.body
-        }
-        self.editingBodyItem = item
-        self.savedBodyText = item.body
     }
 
     private func onProjectSelectionChanged() {

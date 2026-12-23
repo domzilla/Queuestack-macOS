@@ -20,8 +20,8 @@ struct ItemDetailView: View {
     /// The item to display - either the editing item or selected item
     private var displayedItem: Item? {
         // If we're editing an item and there are unsaved changes, show that item, even if its file is gone
-        if let editingItem = self.windowState.editingBodyItem, self.windowState.hasUnsavedBodyChanges {
-            return self.windowState.currentProjectState?.item(withID: editingItem.id) ?? editingItem
+        if self.windowState.hasUnsavedBodyChanges {
+            return self.windowState.currentEditingItem
         }
         // Otherwise show the selected item
         return self.windowState.selectedItem
@@ -44,12 +44,10 @@ struct ItemDetailView: View {
         .unsavedChangesAlert(isPresented: self.$showingUnsavedAlert) { action in
             switch action {
             case .save:
-                self.windowState.saveBodyChanges()
-                // Still unsaved if writing the file failed
-                if self.windowState.hasUnsavedBodyChanges {
-                    self.revertSelection()
-                } else {
+                if self.windowState.saveBodyChanges() {
                     self.commitPendingSelection()
+                } else {
+                    self.revertSelection()
                 }
             case .discard:
                 self.windowState.discardBodyChanges()

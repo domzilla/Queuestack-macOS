@@ -24,9 +24,6 @@ nonisolated enum CLIConstants {
         /// Markdown file extension (with dot)
         static let markdownExtensionWithDot = ".md"
 
-        /// YAML frontmatter delimiter
-        static let frontmatterDelimiter = "---"
-
         /// Queuestack project configuration file name
         static let configFileName = ".queuestack"
 
