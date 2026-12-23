@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Redesigned the app icon, including a dedicated look for the Dark, Clear and Tinted icon styles.
+- Updated Sparkle to 2.11.1, which includes security fixes for the update process.
 
 ### Fixed
 - The detail view no longer keeps showing an item after it was closed or reopened outside the app.
