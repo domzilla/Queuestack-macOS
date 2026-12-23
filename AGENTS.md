@@ -17,3 +17,13 @@ Read these in full before touching the matching code:
 
 ## Testing (MANDATORY)
 No test targets exist in this project.
+
+**NEVER** test with real `qs` items, neither in the app nor with the CLI:
+- Create scratch projects with `qs init` in a temp dir, outside of any repo.
+- Only launch and drive Debug builds. They have their own bundle ID, `net.domzilla.queuestack.debug`; `net.domzilla.queuestack` is the user's real app.
+- Always set `QSSupportDirectory` to a temp dir (absolute path), so that every run starts with its own sidebar. Release builds ignore it.
+  ```bash
+  open -g -n --env QSSupportDirectory="$DIR" Queuestack.app
+  ```
+- To add scratch projects without using the UI, write the sidebar before launching: `defaults write "$DIR/defaults" sidebarTree -data <hex of the JSON-encoded [SidebarNode]>`.
+- Afterwards, quit the app and remove the temp dirs.

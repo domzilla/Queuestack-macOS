@@ -95,7 +95,7 @@ final class ProjectManager {
     // MARK: Private
 
     private func loadSidebarTree() {
-        guard let data = UserDefaults.standard.data(forKey: Keys.sidebarTree) else {
+        guard let data = UserDefaults.queuestack.data(forKey: Keys.sidebarTree) else {
             self.sidebarTree = []
             return
         }
@@ -116,7 +116,7 @@ final class ProjectManager {
         do {
             let encoder = JSONEncoder()
             let data = try encoder.encode(self.sidebarTree)
-            UserDefaults.standard.set(data, forKey: Keys.sidebarTree)
+            UserDefaults.queuestack.set(data, forKey: Keys.sidebarTree)
         } catch {}
     }
 

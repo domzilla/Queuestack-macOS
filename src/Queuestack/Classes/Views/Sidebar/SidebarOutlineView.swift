@@ -188,7 +188,7 @@ extension SidebarOutlineView {
         func initializeExpansionState() {
             guard self.expansion.knownGroupIDs == nil else { return }
 
-            if let strings = UserDefaults.standard.stringArray(forKey: Keys.expandedGroupIDs) {
+            if let strings = UserDefaults.queuestack.stringArray(forKey: Keys.expandedGroupIDs) {
                 self.expansion.expandedGroupIDs = Set(strings.compactMap { UUID(uuidString: $0) })
             } else {
                 // First launch: default all groups to expanded
@@ -251,7 +251,7 @@ extension SidebarOutlineView {
 
         private func persistExpansionState() {
             let strings = self.expansion.expandedGroupIDs.map(\.uuidString)
-            UserDefaults.standard.set(strings, forKey: Keys.expandedGroupIDs)
+            UserDefaults.queuestack.set(strings, forKey: Keys.expandedGroupIDs)
         }
 
         private func row(ofProjectWithID id: UUID?) -> Int? {
