@@ -12,72 +12,36 @@ import SwiftUI
 struct AttachmentSection: View {
     @Environment(WindowState.self) private var windowState
 
-    let item: Item
-
-    @State private var showingURLAlert = false
+    @State private var isShowingURLAlert = false
     @State private var urlText = ""
     @State private var runningOperations = 0
-    @State private var showingAttachmentError = false
+    @State private var isShowingAttachmentError = false
     @State private var attachmentErrorMessage = ""
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            self.headerView
+    let item: Item
 
-            if self.item.attachments.isEmpty {
-                Text(String(localized: "No attachments", comment: "Empty attachments placeholder"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("AttachmentSection.emptyLabel")
-            } else {
-                AttachmentTableView(
-                    attachments: self.item.attachments,
-                    attachmentsDirectoryURL: self.item.attachmentsDirectoryURL,
-                    onOpen: { self.openAttachment(at: $0) },
-                    onDelete: { self.deleteAttachments(at: $0) },
-                    onRevealInFinder: { self.revealInFinder(at: $0) },
-                    onCopyPath: { self.copyPath(at: $0) },
-                    onFilesDropped: { self.addFiles($0) }
-                )
+    var body: some View {
+        self.content
+            .alert(
+                String(localized: "Add URL", comment: "Add URL alert title"),
+                isPresented: self.$isShowingURLAlert
+            ) {
+                self.urlAlertControls
+            } message: {
+                Text(String(localized: "Enter a URL to attach", comment: "Add URL alert message"))
             }
-        }
-        .alert(
-            String(localized: "Add URL", comment: "Add URL alert title"),
-            isPresented: self.$showingURLAlert
-        ) {
-            TextField(
-                String(localized: "URL", comment: "Title of the field for the URL to attach"),
-                text: self.$urlText,
-                prompt: Text(verbatim: "https://example.com")
-            )
-            .accessibilityLabel(Text(
-                "URL",
-                tableName: "Accessibility",
-                bundle: .main,
-                comment: "Accessibility label for the field that holds the URL to attach"
-            ))
-            .accessibilityIdentifier("AttachmentSection.urlTextField")
-            Button(String(localized: "Cancel", comment: "Cancel button"), role: .cancel) {
-                self.urlText = ""
+            .alert(
+                String(localized: "Cannot Add Attachment", comment: "Attachment error alert title"),
+                isPresented: self.$isShowingAttachmentError
+            ) {
+                Button(String(localized: "OK", comment: "OK button"), role: .cancel) {}
+                    .accessibilityIdentifier("AttachmentSection.attachmentErrorOKButton")
+            } message: {
+                Text(self.attachmentErrorMessage)
             }
-            .accessibilityIdentifier("AttachmentSection.urlAlertCancelButton")
-            Button(String(localized: "Add", comment: "Add button")) {
-                self.addURL()
-            }
-            .accessibilityIdentifier("AttachmentSection.urlAlertAddButton")
-        } message: {
-            Text(String(localized: "Enter a URL to attach", comment: "Add URL alert message"))
-        }
-        .alert(
-            String(localized: "Cannot Add Attachment", comment: "Attachment error alert title"),
-            isPresented: self.$showingAttachmentError
-        ) {
-            Button(String(localized: "OK", comment: "OK button"), role: .cancel) {}
-                .accessibilityIdentifier("AttachmentSection.attachmentErrorOKButton")
-        } message: {
-            Text(self.attachmentErrorMessage)
-        }
     }
+
+    // MARK: Private
 
     private var headerView: some View {
         HStack {
@@ -98,7 +62,7 @@ struct AttachmentSection: View {
                 .accessibilityIdentifier("AttachmentSection.addFileButton")
 
                 Button {
-                    self.showingURLAlert = true
+                    self.isShowingURLAlert = true
                 } label: {
                     HStack {
                         Image(systemName: "link")
@@ -124,14 +88,9 @@ struct AttachmentSection: View {
         }
     }
 
-    // MARK: - Helpers
-
-    /// Resolves an attachment filename to its full file URL.
     private func attachmentURL(for attachment: String) -> URL {
         self.item.attachmentsDirectoryURL.appendingPathComponent(attachment)
     }
-
-    // MARK: - Actions
 
     private func openAttachment(at index: Int) {
         let attachment = self.item.attachments[index]
@@ -210,7 +169,6 @@ struct AttachmentSection: View {
 
         guard !urlString.isEmpty else { return }
 
-        // Validate URL format
         guard
             let url = URL(string: urlString),
             let scheme = url.scheme?.lowercased(),
@@ -220,7 +178,7 @@ struct AttachmentSection: View {
                 localized: "Invalid URL format",
                 comment: "Error when URL format is invalid"
             )
-            self.showingAttachmentError = true
+            self.isShowingAttachmentError = true
             return
         }
 
@@ -231,6 +189,53 @@ struct AttachmentSection: View {
                 to: self.item
             )
         }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            self.headerView
+
+            if self.item.attachments.isEmpty {
+                Text(String(localized: "No attachments", comment: "Empty attachments placeholder"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("AttachmentSection.emptyLabel")
+            } else {
+                AttachmentTableView(
+                    attachments: self.item.attachments,
+                    attachmentsDirectoryURL: self.item.attachmentsDirectoryURL,
+                    onOpen: { self.openAttachment(at: $0) },
+                    onDelete: { self.deleteAttachments(at: $0) },
+                    onRevealInFinder: { self.revealInFinder(at: $0) },
+                    onCopyPath: { self.copyPath(at: $0) },
+                    onFilesDropped: { self.addFiles($0) }
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var urlAlertControls: some View {
+        TextField(
+            String(localized: "URL", comment: "Title of the field for the URL to attach"),
+            text: self.$urlText,
+            prompt: Text(verbatim: "https://example.com")
+        )
+        .accessibilityLabel(Text(
+            "URL",
+            tableName: "Accessibility",
+            bundle: .main,
+            comment: "Accessibility label for the field that holds the URL to attach"
+        ))
+        .accessibilityIdentifier("AttachmentSection.urlTextField")
+        Button(String(localized: "Cancel", comment: "Cancel button"), role: .cancel) {
+            self.urlText = ""
+        }
+        .accessibilityIdentifier("AttachmentSection.urlAlertCancelButton")
+        Button(String(localized: "Add", comment: "Add button")) {
+            self.addURL()
+        }
+        .accessibilityIdentifier("AttachmentSection.urlAlertAddButton")
     }
 }
 

@@ -55,16 +55,7 @@ struct ItemTable: View {
             ),
             titleVisibility: .visible
         ) {
-            Button(String(localized: "Delete", comment: "Delete button"), role: .destructive) {
-                if let item = self.itemToDelete {
-                    self.windowState.delete(item)
-                }
-            }
-            .accessibilityIdentifier("ItemTable.confirmDeleteButton")
-            Button(String(localized: "Cancel", comment: "Cancel button"), role: .cancel) {
-                self.itemToDelete = nil
-            }
-            .accessibilityIdentifier("ItemTable.cancelDeleteButton")
+            self.deleteDialogButtons
         } message: {
             Text(String(
                 localized: "The item and its attachments will be moved to the Trash.",
@@ -73,9 +64,10 @@ struct ItemTable: View {
         }
     }
 
+    // MARK: Private
+
     @ViewBuilder
     private func itemContextMenu(_ item: Item) -> some View {
-        // Edit (only for open items or templates)
         if item.status == .open || item.isTemplate {
             Button {
                 self.itemToEdit = item
@@ -88,7 +80,6 @@ struct ItemTable: View {
             .accessibilityIdentifier("ItemTable.editItemButton")
         }
 
-        // Close/Reopen
         if item.isTemplate {
             EmptyView()
         } else if item.status == .open {
@@ -134,7 +125,6 @@ struct ItemTable: View {
 
         Divider()
 
-        // Delete
         Button(role: .destructive) {
             self.itemToDelete = item
         } label: {
@@ -144,6 +134,20 @@ struct ItemTable: View {
             )
         }
         .accessibilityIdentifier("ItemTable.deleteItemButton")
+    }
+
+    @ViewBuilder
+    private var deleteDialogButtons: some View {
+        Button(String(localized: "Delete", comment: "Delete button"), role: .destructive) {
+            if let item = self.itemToDelete {
+                self.windowState.delete(item)
+            }
+        }
+        .accessibilityIdentifier("ItemTable.confirmDeleteButton")
+        Button(String(localized: "Cancel", comment: "Cancel button"), role: .cancel) {
+            self.itemToDelete = nil
+        }
+        .accessibilityIdentifier("ItemTable.cancelDeleteButton")
     }
 }
 

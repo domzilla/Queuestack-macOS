@@ -8,7 +8,6 @@
 
 import SwiftUI
 
-/// Displays global search results grouped by project in the sidebar
 struct GlobalSearchResultsList: View {
     @Environment(WindowState.self) private var windowState
 
@@ -37,7 +36,7 @@ struct GlobalSearchResultsList: View {
         }
     }
 
-    // MARK: - Scope Picker
+    // MARK: Private
 
     private var scopePicker: some View {
         Picker(selection: Bindable(self.windowState).globalSearchScope) {
@@ -60,8 +59,6 @@ struct GlobalSearchResultsList: View {
         .accessibilityIdentifier("GlobalSearchResultsList.scopePicker")
     }
 
-    // MARK: - Loading State
-
     private var loadingSection: some View {
         HStack(spacing: 8) {
             ProgressView()
@@ -81,8 +78,6 @@ struct GlobalSearchResultsList: View {
         .padding(.vertical, 20)
     }
 
-    // MARK: - Empty State
-
     private var emptySection: some View {
         VStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
@@ -96,8 +91,6 @@ struct GlobalSearchResultsList: View {
         .frame(maxWidth: .infinity, alignment: .center)
         .padding(.vertical, 20)
     }
-
-    // MARK: - Results
 
     private func projectSection(_ result: WindowState.GlobalSearchResult) -> some View {
         Section {
@@ -121,8 +114,6 @@ struct GlobalSearchResultsList: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("GlobalSearchResultsList.itemRowButton")
     }
-
-    // MARK: - Actions
 
     private func selectItem(_ item: Item, in project: Project) {
         self.windowState.navigateToSearchResult(item, in: project)

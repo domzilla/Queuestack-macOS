@@ -8,9 +8,7 @@
 
 import Foundation
 
-/// A UI-only container for organizing projects in the sidebar.
-/// Groups can contain other groups and projects (nested hierarchy).
-/// They have no filesystem representation.
+/// Exists only in the sidebar and has no filesystem representation
 struct Group: Identifiable, Hashable, Codable {
     let id: UUID
     var name: String

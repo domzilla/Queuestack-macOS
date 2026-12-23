@@ -24,50 +24,7 @@ struct ItemBody: View {
                 Spacer()
 
                 if self.windowState.hasUnsavedBodyChanges {
-                    HStack(spacing: 6) {
-                        if self.windowState.hasConflictingBodyChanges {
-                            Text(String(
-                                localized: "Changed outside the app. Saving replaces that version.",
-                                comment: "Warning above the body if the file was changed while there are unsaved edits"
-                            ))
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                            .accessibilityIdentifier("ItemBody.conflictLabel")
-                        }
-
-                        Circle()
-                            .fill(.orange)
-                            .frame(width: 6, height: 6)
-                            .accessibilityLabel(Text(
-                                "Unsaved changes",
-                                tableName: "Accessibility",
-                                bundle: .main,
-                                comment: "Accessibility label for the dot that marks unsaved body changes"
-                            ))
-                            .accessibilityIdentifier("ItemBody.unsavedChangesIndicator")
-
-                        Button {
-                            self.windowState.discardBodyChanges()
-                        } label: {
-                            Text(String(localized: "Discard", comment: "Discard changes button"))
-                                .font(.caption)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2)
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.orange)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 4)
-                                .stroke(.orange, lineWidth: 1)
-                        )
-                        .accessibilityLabel(Text(
-                            "Discard changes",
-                            tableName: "Accessibility",
-                            bundle: .main,
-                            comment: "Accessibility label for the button that discards unsaved body changes"
-                        ))
-                        .accessibilityIdentifier("ItemBody.discardButton")
-                    }
+                    self.unsavedChangesControls
                 }
             }
 
@@ -80,6 +37,55 @@ struct ItemBody: View {
             .frame(maxHeight: .infinity)
         }
         .frame(maxHeight: .infinity)
+    }
+
+    // MARK: Private
+
+    private var unsavedChangesControls: some View {
+        HStack(spacing: 6) {
+            if self.windowState.hasConflictingBodyChanges {
+                Text(String(
+                    localized: "Changed outside the app. Saving replaces that version.",
+                    comment: "Warning above the body if the file was changed while there are unsaved edits"
+                ))
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .accessibilityIdentifier("ItemBody.conflictLabel")
+            }
+
+            Circle()
+                .fill(.orange)
+                .frame(width: 6, height: 6)
+                .accessibilityLabel(Text(
+                    "Unsaved changes",
+                    tableName: "Accessibility",
+                    bundle: .main,
+                    comment: "Accessibility label for the dot that marks unsaved body changes"
+                ))
+                .accessibilityIdentifier("ItemBody.unsavedChangesIndicator")
+
+            Button {
+                self.windowState.discardBodyChanges()
+            } label: {
+                Text(String(localized: "Discard", comment: "Discard changes button"))
+                    .font(.caption)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.orange)
+            .overlay(
+                RoundedRectangle(cornerRadius: 4)
+                    .stroke(.orange, lineWidth: 1)
+            )
+            .accessibilityLabel(Text(
+                "Discard changes",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the button that discards unsaved body changes"
+            ))
+            .accessibilityIdentifier("ItemBody.discardButton")
+        }
     }
 }
 

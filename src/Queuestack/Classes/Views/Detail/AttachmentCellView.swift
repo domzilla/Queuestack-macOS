@@ -8,7 +8,6 @@
 
 import AppKit
 
-/// Custom cell view with text field and eye button for Quick Look.
 final class AttachmentCellView: NSTableCellView {
     let eyeButton: NSButton
 
@@ -22,6 +21,8 @@ final class AttachmentCellView: NSTableCellView {
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
+
+    // MARK: Private
 
     private func setupViews() {
         let textField = NSTextField(labelWithString: "")

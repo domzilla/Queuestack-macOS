@@ -8,11 +8,11 @@
 
 import SwiftUI
 
-/// A picker for selecting or creating a category
 struct CategoryPicker: View {
-    let categories: [String]
     @Binding var selectedCategory: String?
     @Binding var newCategoryText: String
+
+    let categories: [String]
 
     var body: some View {
         self.categoryOption(nil)
@@ -35,11 +35,15 @@ struct CategoryPicker: View {
         .accessibilityIdentifier("CategoryPicker.newCategoryField")
     }
 
+    // MARK: Public
+
     /// The typed category takes effect without being added explicitly
     static func category(selected: String?, newCategoryText: String) -> String? {
         let newCategory = newCategoryText.trimmingCharacters(in: .whitespaces)
         return newCategory.isEmpty ? selected : newCategory
     }
+
+    // MARK: Private
 
     @ViewBuilder
     private func categoryOption(_ category: String?) -> some View {
@@ -69,9 +73,9 @@ struct CategoryPicker: View {
 #Preview {
     VStack(alignment: .leading, spacing: 8) {
         CategoryPicker(
-            categories: ["Bug", "Feature", "Enhancement"],
             selectedCategory: .constant("Bug"),
-            newCategoryText: .constant("")
+            newCategoryText: .constant(""),
+            categories: ["Bug", "Feature", "Enhancement"]
         )
     }
     .padding()

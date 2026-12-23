@@ -12,9 +12,7 @@ import DZFoundation
 import Quartz
 import SwiftUI
 
-// MARK: - AttachmentTableView
-
-struct AttachmentTableView: NSViewRepresentable {
+struct AttachmentTableView {
     private static let columnIdentifier = NSUserInterfaceItemIdentifier("attachment")
     private static let cellIdentifier = NSUserInterfaceItemIdentifier("AttachmentCell")
 
@@ -25,7 +23,11 @@ struct AttachmentTableView: NSViewRepresentable {
     let onRevealInFinder: (Int) -> Void
     let onCopyPath: (Int) -> Void
     let onFilesDropped: ([URL]) -> Void
+}
 
+// MARK: NSViewRepresentable
+
+extension AttachmentTableView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSScrollView()
         scrollView.hasVerticalScroller = true
@@ -59,11 +61,9 @@ struct AttachmentTableView: NSViewRepresentable {
         tableView.doubleAction = #selector(Coordinator.tableViewDoubleClick(_:))
         tableView.target = context.coordinator
 
-        // Register for drag types
         tableView.registerForDraggedTypes([.fileURL])
         tableView.setDraggingSourceOperationMask(.copy, forLocal: false)
 
-        // Context menu
         let menu = NSMenu()
         menu.delegate = context.coordinator
         tableView.menu = menu
@@ -85,7 +85,6 @@ struct AttachmentTableView: NSViewRepresentable {
 
         context.coordinator.tableView?.reloadData()
 
-        // Update Quick Look panel if showing
         if QLPreviewPanel.sharedPreviewPanelExists(), QLPreviewPanel.shared()!.isVisible {
             QLPreviewPanel.shared()!.reloadData()
         }
@@ -108,16 +107,8 @@ struct AttachmentTableView: NSViewRepresentable {
     }
 }
 
-// MARK: - Coordinator
-
 extension AttachmentTableView {
-    final class Coordinator: NSObject,
-        NSTableViewDataSource,
-        NSTableViewDelegate,
-        NSMenuDelegate,
-        QLPreviewPanelDataSource,
-        QLPreviewPanelDelegate
-    {
+    final class Coordinator: NSObject {
         var attachments: [String]
         var attachmentsDirectoryURL: URL
         var onOpen: (Int) -> Void
@@ -148,7 +139,99 @@ extension AttachmentTableView {
             self.onFilesDropped = onFilesDropped
         }
 
-        // MARK: - Helpers
+        // MARK: Actions
+
+        @objc
+        func eyeButtonClicked(_ sender: NSButton) {
+            self.toggleQuickLook(forRow: sender.tag)
+        }
+
+        @objc
+        func tableViewDoubleClick(_ sender: NSTableView) {
+            let row = sender.clickedRow
+            guard row >= 0 else { return }
+            self.onOpen(row)
+        }
+
+        @objc
+        private func revealInFinderAction(_: Any?) {
+            guard self.clickedRow >= 0 else { return }
+            self.onRevealInFinder(self.clickedRow)
+        }
+
+        @objc
+        private func copyPathAction(_: Any?) {
+            guard self.clickedRow >= 0 else { return }
+            self.onCopyPath(self.clickedRow)
+        }
+
+        @objc
+        private func deleteAction(_: Any?) {
+            guard let tableView = self.tableView, self.clickedRow >= 0 else { return }
+
+            let indices: Set<Int> = if
+                tableView.selectedRowIndexes.contains(self.clickedRow),
+                tableView.selectedRowIndexes.count > 1
+            {
+                Set(tableView.selectedRowIndexes.map(\.self))
+            } else {
+                [self.clickedRow]
+            }
+
+            self.onDelete(indices)
+        }
+
+        // MARK: Public
+
+        func toggleQuickLook(forRow row: Int? = nil) {
+            let targetRow = row ?? self.tableView?.selectedRow ?? -1
+            guard targetRow >= 0, targetRow < self.attachments.count else { return }
+
+            let attachment = self.attachments[targetRow]
+            guard self.canQuickLook(attachment) else { return }
+
+            if QLPreviewPanel.sharedPreviewPanelExists(), QLPreviewPanel.shared()!.isVisible {
+                QLPreviewPanel.shared()!.orderOut(nil)
+                return
+            }
+
+            self.tableView?.selectRowIndexes(IndexSet(integer: targetRow), byExtendingSelection: false)
+
+            // Make table view first responder so panel finds it via responder chain
+            if let tableView = self.tableView {
+                tableView.window?.makeFirstResponder(tableView)
+            }
+
+            let panel = QLPreviewPanel.shared()!
+
+            panel.dataSource = self
+            panel.delegate = self
+
+            self.currentPreviewURL = self.attachmentURL(for: attachment)
+
+            panel.reloadData()
+            panel.makeKeyAndOrderFront(nil)
+        }
+
+        /// The panel doesn't retain its data source and delegate, so it must not outlive them
+        func releaseQuickLook() {
+            guard
+                QLPreviewPanel.sharedPreviewPanelExists(),
+                let panel = QLPreviewPanel.shared(),
+                panel.dataSource === self else { return }
+            panel.orderOut(nil)
+            panel.dataSource = nil
+            panel.delegate = nil
+        }
+
+        func deleteSelected() {
+            guard let tableView = self.tableView else { return }
+            let indices = Set(tableView.selectedRowIndexes.map(\.self))
+            guard !indices.isEmpty else { return }
+            self.onDelete(indices)
+        }
+
+        // MARK: Private
 
         private func attachmentURL(for attachment: String) -> URL {
             self.attachmentsDirectoryURL.appendingPathComponent(attachment)
@@ -166,281 +249,189 @@ extension AttachmentTableView {
             let url = self.attachmentURL(for: attachment)
             return FileManager.default.fileExists(atPath: url.path)
         }
+    }
+}
 
-        // MARK: - Actions
+// MARK: NSTableViewDataSource
 
-        /// Toggles Quick Look panel for the given row, or the selected row if nil.
-        func toggleQuickLook(forRow row: Int? = nil) {
-            let targetRow = row ?? self.tableView?.selectedRow ?? -1
-            guard targetRow >= 0, targetRow < self.attachments.count else { return }
+extension AttachmentTableView.Coordinator: NSTableViewDataSource {
+    func numberOfRows(in _: NSTableView) -> Int {
+        self.attachments.count
+    }
 
-            let attachment = self.attachments[targetRow]
-            guard self.canQuickLook(attachment) else { return }
-
-            // If panel is visible, close it
-            if QLPreviewPanel.sharedPreviewPanelExists(), QLPreviewPanel.shared()!.isVisible {
-                QLPreviewPanel.shared()!.orderOut(nil)
-                return
-            }
-
-            // Select the row
-            self.tableView?.selectRowIndexes(IndexSet(integer: targetRow), byExtendingSelection: false)
-
-            // Make table view first responder so panel finds it via responder chain
-            if let tableView = self.tableView {
-                tableView.window?.makeFirstResponder(tableView)
-            }
-
-            let panel = QLPreviewPanel.shared()!
-
-            // Ensure we're the data source
-            panel.dataSource = self
-            panel.delegate = self
-
-            // Set the single preview item (Finder-like behavior)
-            self.currentPreviewURL = self.attachmentURL(for: attachment)
-
-            // Reload and show
-            panel.reloadData()
-            panel.makeKeyAndOrderFront(nil)
+    func tableView(
+        _: NSTableView,
+        validateDrop info: any NSDraggingInfo,
+        proposedRow _: Int,
+        proposedDropOperation _: NSTableView.DropOperation
+    )
+        -> NSDragOperation
+    {
+        if info.draggingPasteboard.types?.contains(.fileURL) == true {
+            return .copy
         }
+        return []
+    }
 
-        /// The panel doesn't retain its data source and delegate, so it must not outlive them
-        func releaseQuickLook() {
-            guard
-                QLPreviewPanel.sharedPreviewPanelExists(),
-                let panel = QLPreviewPanel.shared(),
-                panel.dataSource === self else { return }
-            panel.orderOut(nil)
-            panel.dataSource = nil
-            panel.delegate = nil
-        }
+    func tableView(
+        _: NSTableView,
+        acceptDrop info: any NSDraggingInfo,
+        row _: Int,
+        dropOperation _: NSTableView.DropOperation
+    )
+        -> Bool
+    {
+        guard let items = info.draggingPasteboard.pasteboardItems else { return false }
 
-        func deleteSelected() {
-            guard let tableView else { return }
-            let indices = Set(tableView.selectedRowIndexes.map(\.self))
-            guard !indices.isEmpty else { return }
-            self.onDelete(indices)
-        }
-
-        // MARK: - NSTableViewDataSource
-
-        func numberOfRows(in _: NSTableView) -> Int {
-            self.attachments.count
-        }
-
-        // MARK: - NSTableViewDelegate
-
-        func tableView(_ tableView: NSTableView, viewFor _: NSTableColumn?, row: Int) -> NSView? {
-            let attachment = self.attachments[row]
-
-            let cellView: AttachmentCellView
+        var urls: [URL] = []
+        for item in items {
             if
-                let reused = tableView.makeView(withIdentifier: AttachmentTableView.cellIdentifier, owner: self)
-                as? AttachmentCellView
+                let urlString = item.string(forType: .fileURL),
+                let url = URL(string: urlString),
+                url.isFileURL
             {
-                cellView = reused
-            } else {
-                cellView = AttachmentCellView()
-                cellView.identifier = AttachmentTableView.cellIdentifier
-            }
-
-            cellView.textField?.stringValue = self.displayName(for: attachment)
-            cellView.eyeButton.isHidden = !self.canQuickLook(attachment)
-            cellView.eyeButton.tag = row
-            cellView.eyeButton.target = self
-            cellView.eyeButton.action = #selector(self.eyeButtonClicked(_:))
-
-            return cellView
-        }
-
-        @objc
-        func eyeButtonClicked(_ sender: NSButton) {
-            self.toggleQuickLook(forRow: sender.tag)
-        }
-
-        func tableView(_: NSTableView, rowViewForRow _: Int) -> NSTableRowView? {
-            AttachmentRowView()
-        }
-
-        func tableViewSelectionDidChange(_: Notification) {
-            // Update Quick Look panel if visible
-            if QLPreviewPanel.sharedPreviewPanelExists(), QLPreviewPanel.shared()!.isVisible {
-                guard let tableView, tableView.selectedRow >= 0 else { return }
-
-                let attachment = self.attachments[tableView.selectedRow]
-                if self.canQuickLook(attachment) {
-                    // Update the single preview item and reload (Finder-like behavior)
-                    self.currentPreviewURL = self.attachmentURL(for: attachment)
-                    QLPreviewPanel.shared()!.reloadData()
-                }
+                urls.append(url)
             }
         }
 
-        func tableView(_: NSTableView, shouldSelectRow row: Int) -> Bool {
-            row >= 0 && row < self.attachments.count
-        }
+        guard !urls.isEmpty else { return false }
+        self.onFilesDropped(urls)
+        return true
+    }
+}
 
-        // MARK: - Double Click
+// MARK: NSTableViewDelegate
 
-        @objc
-        func tableViewDoubleClick(_ sender: NSTableView) {
-            let row = sender.clickedRow
-            guard row >= 0 else { return }
-            self.onOpen(row)
-        }
+extension AttachmentTableView.Coordinator: NSTableViewDelegate {
+    func tableView(_ tableView: NSTableView, viewFor _: NSTableColumn?, row: Int) -> NSView? {
+        let attachment = self.attachments[row]
 
-        // MARK: - Drag and Drop
-
-        func tableView(
-            _: NSTableView,
-            validateDrop info: any NSDraggingInfo,
-            proposedRow _: Int,
-            proposedDropOperation _: NSTableView.DropOperation
-        )
-            -> NSDragOperation
+        let cellView: AttachmentCellView
+        if
+            let reused = tableView.makeView(withIdentifier: AttachmentTableView.cellIdentifier, owner: self)
+            as? AttachmentCellView
         {
-            if info.draggingPasteboard.types?.contains(.fileURL) == true {
-                return .copy
-            }
-            return []
+            cellView = reused
+        } else {
+            cellView = AttachmentCellView()
+            cellView.identifier = AttachmentTableView.cellIdentifier
         }
 
-        func tableView(
-            _: NSTableView,
-            acceptDrop info: any NSDraggingInfo,
-            row _: Int,
-            dropOperation _: NSTableView.DropOperation
-        )
-            -> Bool
-        {
-            guard let items = info.draggingPasteboard.pasteboardItems else { return false }
+        cellView.textField?.stringValue = self.displayName(for: attachment)
+        cellView.eyeButton.isHidden = !self.canQuickLook(attachment)
+        cellView.eyeButton.tag = row
+        cellView.eyeButton.target = self
+        cellView.eyeButton.action = #selector(self.eyeButtonClicked(_:))
 
-            var urls: [URL] = []
-            for item in items {
-                if
-                    let urlString = item.string(forType: .fileURL),
-                    let url = URL(string: urlString),
-                    url.isFileURL
-                {
-                    urls.append(url)
-                }
+        return cellView
+    }
+
+    func tableView(_: NSTableView, rowViewForRow _: Int) -> NSTableRowView? {
+        AttachmentRowView()
+    }
+
+    func tableViewSelectionDidChange(_: Notification) {
+        if QLPreviewPanel.sharedPreviewPanelExists(), QLPreviewPanel.shared()!.isVisible {
+            guard let tableView = self.tableView, tableView.selectedRow >= 0 else { return }
+
+            let attachment = self.attachments[tableView.selectedRow]
+            if self.canQuickLook(attachment) {
+                self.currentPreviewURL = self.attachmentURL(for: attachment)
+                QLPreviewPanel.shared()!.reloadData()
             }
-
-            guard !urls.isEmpty else { return false }
-            self.onFilesDropped(urls)
-            return true
         }
+    }
 
-        // MARK: - NSMenuDelegate
+    func tableView(_: NSTableView, shouldSelectRow row: Int) -> Bool {
+        row >= 0 && row < self.attachments.count
+    }
+}
 
-        func menuNeedsUpdate(_ menu: NSMenu) {
-            menu.removeAllItems()
+// MARK: NSMenuDelegate
 
-            guard let tableView else { return }
-            self.clickedRow = tableView.clickedRow
+extension AttachmentTableView.Coordinator: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
 
-            guard self.clickedRow >= 0, self.clickedRow < self.attachments.count else { return }
+        guard let tableView = self.tableView else { return }
+        self.clickedRow = tableView.clickedRow
 
-            let attachment = self.attachments[self.clickedRow]
-            let isURL = Item.isURL(attachment: attachment)
+        guard self.clickedRow >= 0, self.clickedRow < self.attachments.count else { return }
 
-            if !isURL {
-                let revealItem = NSMenuItem(
-                    title: String(localized: "Show in Finder", comment: "Context menu"),
-                    action: #selector(self.revealInFinderAction(_:)),
-                    keyEquivalent: ""
-                )
-                revealItem.target = self
-                revealItem.setAccessibilityIdentifier("AttachmentTableView.revealInFinderItem")
-                menu.addItem(revealItem)
-            }
+        let attachment = self.attachments[self.clickedRow]
+        let isURL = Item.isURL(attachment: attachment)
 
-            let copyItem = NSMenuItem(
-                title: isURL
-                    ? String(localized: "Copy URL", comment: "Context menu")
-                    : String(localized: "Copy File Path", comment: "Context menu"),
-                action: #selector(self.copyPathAction(_:)),
+        if !isURL {
+            let revealItem = NSMenuItem(
+                title: String(localized: "Show in Finder", comment: "Context menu"),
+                action: #selector(self.revealInFinderAction(_:)),
                 keyEquivalent: ""
             )
-            copyItem.target = self
-            copyItem.setAccessibilityIdentifier("AttachmentTableView.copyPathItem")
-            menu.addItem(copyItem)
+            revealItem.target = self
+            revealItem.setAccessibilityIdentifier("AttachmentTableView.revealInFinderItem")
+            menu.addItem(revealItem)
+        }
 
-            menu.addItem(NSMenuItem.separator())
+        let copyItem = NSMenuItem(
+            title: isURL
+                ? String(localized: "Copy URL", comment: "Context menu")
+                : String(localized: "Copy File Path", comment: "Context menu"),
+            action: #selector(self.copyPathAction(_:)),
+            keyEquivalent: ""
+        )
+        copyItem.target = self
+        copyItem.setAccessibilityIdentifier("AttachmentTableView.copyPathItem")
+        menu.addItem(copyItem)
 
-            let selectedCount = tableView.selectedRowIndexes.count
-            let deleteTitle = if tableView.selectedRowIndexes.contains(self.clickedRow), selectedCount > 1 {
-                String(
-                    localized: "Delete \(selectedCount) Items",
-                    comment: "Context menu item to delete multiple attachments"
-                )
-            } else {
-                String(localized: "Delete", comment: "Context menu")
-            }
+        menu.addItem(NSMenuItem.separator())
 
-            let deleteItem = NSMenuItem(
-                title: deleteTitle,
-                action: #selector(self.deleteAction(_:)),
-                keyEquivalent: ""
+        let selectedCount = tableView.selectedRowIndexes.count
+        let deleteTitle = if tableView.selectedRowIndexes.contains(self.clickedRow), selectedCount > 1 {
+            String(
+                localized: "Delete \(selectedCount) Items",
+                comment: "Context menu item to delete multiple attachments"
             )
-            deleteItem.target = self
-            deleteItem.setAccessibilityIdentifier("AttachmentTableView.deleteItem")
-            menu.addItem(deleteItem)
+        } else {
+            String(localized: "Delete", comment: "Context menu")
         }
 
-        @objc
-        private func revealInFinderAction(_: Any?) {
-            guard self.clickedRow >= 0 else { return }
-            self.onRevealInFinder(self.clickedRow)
-        }
+        let deleteItem = NSMenuItem(
+            title: deleteTitle,
+            action: #selector(self.deleteAction(_:)),
+            keyEquivalent: ""
+        )
+        deleteItem.target = self
+        deleteItem.setAccessibilityIdentifier("AttachmentTableView.deleteItem")
+        menu.addItem(deleteItem)
+    }
+}
 
-        @objc
-        private func copyPathAction(_: Any?) {
-            guard self.clickedRow >= 0 else { return }
-            self.onCopyPath(self.clickedRow)
-        }
+// MARK: QLPreviewPanelDataSource
 
-        @objc
-        private func deleteAction(_: Any?) {
-            guard let tableView, self.clickedRow >= 0 else { return }
+extension AttachmentTableView.Coordinator: QLPreviewPanelDataSource {
+    func numberOfPreviewItems(in _: QLPreviewPanel!) -> Int {
+        // Return single item like Finder does - this removes navigation arrows
+        // and triggers proper resize when selection changes
+        self.currentPreviewURL != nil ? 1 : 0
+    }
 
-            let indices: Set<Int> = if
-                tableView.selectedRowIndexes.contains(self.clickedRow),
-                tableView.selectedRowIndexes.count > 1
-            {
-                Set(tableView.selectedRowIndexes.map(\.self))
-            } else {
-                [self.clickedRow]
+    func previewPanel(_: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! {
+        guard index == 0, let url = self.currentPreviewURL else { return nil }
+        return url as NSURL
+    }
+}
+
+// MARK: QLPreviewPanelDelegate
+
+extension AttachmentTableView.Coordinator: QLPreviewPanelDelegate {
+    func previewPanel(_: QLPreviewPanel!, handle event: NSEvent!) -> Bool {
+        if event.type == .keyDown {
+            // Let arrow keys propagate to table view to change selection
+            if event.keyCode == UInt16(kVK_DownArrow) || event.keyCode == UInt16(kVK_UpArrow) {
+                self.tableView?.keyDown(with: event)
+                return true
             }
-
-            self.onDelete(indices)
         }
-
-        // MARK: - QLPreviewPanelDataSource
-
-        func numberOfPreviewItems(in _: QLPreviewPanel!) -> Int {
-            // Return single item like Finder does - this removes navigation arrows
-            // and triggers proper resize when selection changes
-            self.currentPreviewURL != nil ? 1 : 0
-        }
-
-        func previewPanel(_: QLPreviewPanel!, previewItemAt index: Int) -> (any QLPreviewItem)! {
-            guard index == 0, let url = self.currentPreviewURL else { return nil }
-            return url as NSURL
-        }
-
-        // MARK: - QLPreviewPanelDelegate
-
-        func previewPanel(_: QLPreviewPanel!, handle event: NSEvent!) -> Bool {
-            if event.type == .keyDown {
-                // Let arrow keys propagate to table view to change selection
-                if event.keyCode == UInt16(kVK_DownArrow) || event.keyCode == UInt16(kVK_UpArrow) {
-                    self.tableView?.keyDown(with: event)
-                    return true
-                }
-            }
-            return false
-        }
+        return false
     }
 }

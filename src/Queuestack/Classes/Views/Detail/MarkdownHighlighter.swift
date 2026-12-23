@@ -8,15 +8,11 @@
 
 import AppKit
 
-final class MarkdownHighlighter: NSObject, NSTextStorageDelegate {
-    // MARK: - Fonts
-
+final class MarkdownHighlighter: NSObject {
     private let baseFont: NSFont
     private let boldFont: NSFont
     private let italicFont: NSFont
     private let boldItalicFont: NSFont
-
-    // MARK: - Regex Patterns
 
     private let headingPattern: NSRegularExpression
     private let boldItalicPattern: NSRegularExpression
@@ -28,8 +24,6 @@ final class MarkdownHighlighter: NSObject, NSTextStorageDelegate {
     private let orderedListPattern: NSRegularExpression
     private let blockquotePattern: NSRegularExpression
     private let linkPattern: NSRegularExpression
-
-    // MARK: - Initialization
 
     override init() {
         let size = NSFont.systemFontSize
@@ -58,20 +52,7 @@ final class MarkdownHighlighter: NSObject, NSTextStorageDelegate {
         super.init()
     }
 
-    // MARK: - NSTextStorageDelegate
-
-    func textStorage(
-        _ textStorage: NSTextStorage,
-        didProcessEditing editedMask: NSTextStorageEditActions,
-        range _: NSRange,
-        changeInLength _: Int
-    ) {
-        guard editedMask.contains(.editedCharacters) else { return }
-
-        self.highlightAll(in: textStorage)
-    }
-
-    // MARK: - Highlighting
+    // MARK: Private
 
     private func highlightAll(in textStorage: NSTextStorage) {
         let fullRange = NSRange(location: 0, length: textStorage.length)
@@ -82,7 +63,6 @@ final class MarkdownHighlighter: NSObject, NSTextStorageDelegate {
         //  and the intermediate "all-baseFont" layout causes visible flicker on word breaks)
         textStorage.beginEditing()
 
-        // Reset to defaults
         textStorage.addAttribute(.font, value: self.baseFont, range: fullRange)
         textStorage.addAttribute(.foregroundColor, value: NSColor.SyntaxHighlighting.text, range: fullRange)
         textStorage.removeAttribute(.underlineStyle, range: fullRange)
@@ -119,8 +99,6 @@ final class MarkdownHighlighter: NSObject, NSTextStorageDelegate {
         textStorage.endEditing()
     }
 
-    // MARK: - Helpers
-
     private func isInsideFencedCode(_ range: NSRange, fencedRanges: [NSRange]) -> Bool {
         for fenced in fencedRanges {
             if NSIntersectionRange(fenced, range).length > 0 {
@@ -128,5 +106,20 @@ final class MarkdownHighlighter: NSObject, NSTextStorageDelegate {
             }
         }
         return false
+    }
+}
+
+// MARK: NSTextStorageDelegate
+
+extension MarkdownHighlighter: NSTextStorageDelegate {
+    func textStorage(
+        _ textStorage: NSTextStorage,
+        didProcessEditing editedMask: NSTextStorageEditActions,
+        range _: NSRange,
+        changeInLength _: Int
+    ) {
+        guard editedMask.contains(.editedCharacters) else { return }
+
+        self.highlightAll(in: textStorage)
     }
 }

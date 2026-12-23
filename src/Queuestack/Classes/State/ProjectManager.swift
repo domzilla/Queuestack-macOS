@@ -10,71 +10,27 @@ import DZFoundation
 import Foundation
 import SwiftUI
 
-/// Persists sidebar tree structure (projects and groups)
 @Observable
 @MainActor
 final class ProjectManager {
-    // MARK: - Stored Properties
-
     var sidebarTree: [SidebarNode] {
         didSet {
             self.saveSidebarTree()
         }
     }
 
-    /// Error from loading the sidebar tree (shown to user on launch)
     var loadError: (any Error)?
 
-    // MARK: - Initialization
+    private enum Keys {
+        static let sidebarTree = "sidebarTree"
+    }
 
     init() {
         self.sidebarTree = []
         self.loadSidebarTree()
     }
 
-    // MARK: - Sidebar Persistence
-
-    private func loadSidebarTree() {
-        guard let data = UserDefaults.standard.data(forKey: Keys.sidebarTree) else {
-            self.sidebarTree = []
-            return
-        }
-
-        do {
-            let tree = try JSONDecoder().decode([SidebarNode].self, from: data)
-            self.sidebarTree = self.removingDeletedProjects(from: tree)
-            // The config files may have changed since the project was added
-            self.sidebarTree.updateProjects { $0.resolveDirectories() }
-        } catch {
-            DZErrorLog(error)
-            self.loadError = error
-            // Keep persisted data intact — do not overwrite with empty array
-        }
-    }
-
-    private func saveSidebarTree() {
-        do {
-            let encoder = JSONEncoder()
-            let data = try encoder.encode(self.sidebarTree)
-            UserDefaults.standard.set(data, forKey: Keys.sidebarTree)
-        } catch {
-            // Silently fail
-        }
-    }
-
-    private func removingDeletedProjects(from nodes: [SidebarNode]) -> [SidebarNode] {
-        nodes.compactMap { node in
-            switch node {
-            case let .project(project):
-                return project.isDeleted ? nil : node
-            case var .group(group):
-                group.children = self.removingDeletedProjects(from: group.children)
-                return .group(group)
-            }
-        }
-    }
-
-    // MARK: - Sidebar Operations
+    // MARK: Public
 
     func addProject(_ project: Project, toGroupWithID groupID: UUID? = nil) {
         let node = SidebarNode.project(project)
@@ -104,10 +60,8 @@ final class ProjectManager {
         }
     }
 
-    /// Move a node to a new location (handles circular group prevention)
     /// - Parameter index: The index before the node is removed from its current location
     func moveNode(id: UUID, toGroupWithID targetGroupID: UUID?, at index: Int) {
-        // Prevent circular drops: can't drop a group into itself or its descendants
         if let targetGroupID, id == targetGroupID || self.sidebarTree.isAncestor(id, of: targetGroupID) {
             return
         }
@@ -127,12 +81,6 @@ final class ProjectManager {
         self.sidebarTree = tree
     }
 
-    /// Validates and adds a project from a URL, checking for duplicates and valid queuestack config
-    /// - Parameters:
-    ///   - url: The folder URL to add as a project
-    ///   - groupID: Optional parent group ID to add the project into
-    /// - Returns: The created Project
-    /// - Throws: `ProjectAdditionError` if validation fails
     @discardableResult
     func validateAndAddProject(from url: URL, toGroupWithID groupID: UUID?) throws -> Project {
         guard !self.sidebarTree.containsProject(at: url) else {
@@ -142,6 +90,46 @@ final class ProjectManager {
         let project = try Project.from(url: url)
         self.addProject(project, toGroupWithID: groupID)
         return project
+    }
+
+    // MARK: Private
+
+    private func loadSidebarTree() {
+        guard let data = UserDefaults.standard.data(forKey: Keys.sidebarTree) else {
+            self.sidebarTree = []
+            return
+        }
+
+        do {
+            let tree = try JSONDecoder().decode([SidebarNode].self, from: data)
+            self.sidebarTree = self.removingDeletedProjects(from: tree)
+            // The config files may have changed since the project was added
+            self.sidebarTree.updateProjects { $0.resolveDirectories() }
+        } catch {
+            DZErrorLog(error)
+            self.loadError = error
+            // Keep persisted data intact — do not overwrite with empty array
+        }
+    }
+
+    private func saveSidebarTree() {
+        do {
+            let encoder = JSONEncoder()
+            let data = try encoder.encode(self.sidebarTree)
+            UserDefaults.standard.set(data, forKey: Keys.sidebarTree)
+        } catch {}
+    }
+
+    private func removingDeletedProjects(from nodes: [SidebarNode]) -> [SidebarNode] {
+        nodes.compactMap { node in
+            switch node {
+            case let .project(project):
+                return project.isDeleted ? nil : node
+            case var .group(group):
+                group.children = self.removingDeletedProjects(from: group.children)
+                return .group(group)
+            }
+        }
     }
 
     private func updateNode(id: UUID, transform: (SidebarNode) -> SidebarNode) {
@@ -165,11 +153,5 @@ final class ProjectManager {
             }
             return node
         }
-    }
-
-    // MARK: - Keys
-
-    private enum Keys {
-        static let sidebarTree = "sidebarTree"
     }
 }

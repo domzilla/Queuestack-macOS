@@ -9,7 +9,6 @@
 import DZFoundation
 import Foundation
 
-/// High-level API for queuestack operations
 @MainActor
 final class Service {
     private let runner: CLIRunner
@@ -23,7 +22,7 @@ final class Service {
         self.runner = CLIRunner(binaryPath: binaryPath)
     }
 
-    // MARK: - Reading
+    // MARK: Public
 
     func readItem(at path: URL, in project: Project) throws -> Item {
         try self.fileReader.readItem(at: path, project: project)
@@ -52,14 +51,13 @@ final class Service {
         try await self.listNames(flag: CLIConstants.List.Flag.categories, in: project)
     }
 
-    /// Full-text search
-    func search(query: String, in project: Project, closed: Bool) async throws -> [Item] {
+    func search(query: String, in project: Project, isClosed: Bool) async throws -> [Item] {
         var arguments = [
             CLIConstants.Search.command,
             CLIConstants.Search.Flag.noInteractive,
             CLIConstants.Search.Flag.fullText,
         ]
-        if closed {
+        if isClosed {
             arguments.append(CLIConstants.Search.Flag.closed)
         }
         arguments += [CLIConstants.endOfOptions, query]
@@ -74,19 +72,17 @@ final class Service {
         return self.fileReader.readItems(at: self.itemPaths(in: result.lines, of: project), project: project)
     }
 
-    // MARK: - Creating
-
     func createItem(
         title: String,
         labels: [String],
         category: String?,
-        asTemplate: Bool,
+        isTemplate: Bool,
         in project: Project
     ) async throws
         -> Item
     {
         var arguments = [CLIConstants.New.command, CLIConstants.New.Flag.noInteractive]
-        if asTemplate {
+        if isTemplate {
             arguments.append(CLIConstants.New.Flag.asTemplate)
         }
         arguments += labels.map { "\(CLIConstants.New.Flag.label)=\($0)" }
@@ -97,8 +93,6 @@ final class Service {
 
         return try await self.runReturningItem(arguments, in: project)
     }
-
-    // MARK: - Updating
 
     /// Updates everything that differs from the item in a single command, so it can't be applied partially
     func update(
@@ -149,24 +143,6 @@ final class Service {
         }
     }
 
-    /// The CLI doesn't rename the attachments directory along with the item
-    private func moveAttachments(of item: Item, to updatedItem: Item) throws {
-        let source = item.attachmentsDirectoryURL
-        let destination = updatedItem.attachmentsDirectoryURL
-        let fileManager = FileManager.default
-        guard source != destination, fileManager.fileExists(atPath: source.path) else { return }
-
-        if fileManager.fileExists(atPath: destination.path) {
-            for file in try fileManager.contentsOfDirectory(at: source, includingPropertiesForKeys: nil) {
-                try fileManager.moveItem(at: file, to: destination.appendingPathComponent(file.lastPathComponent))
-            }
-            try fileManager.removeItem(at: source)
-        } else {
-            try fileManager.moveItem(at: source, to: destination)
-        }
-    }
-
-    /// Update item body (direct file write, not via CLI)
     func updateBody(of item: Item, to newBody: String, in project: Project) throws -> Item {
         let path = try self.fileWriter.updateBody(of: item, newBody: newBody, in: project)
         return try self.fileReader.readItem(at: path, project: project)
@@ -185,8 +161,6 @@ final class Service {
             in: project
         )
     }
-
-    // MARK: - Attachments
 
     /// - Parameter attachments: File paths or URLs
     func addAttachments(_ attachments: [String], to item: Item, in project: Project) async throws {
@@ -223,7 +197,24 @@ final class Service {
         }
     }
 
-    // MARK: - Helpers
+    // MARK: Private
+
+    /// The CLI doesn't rename the attachments directory along with the item
+    private func moveAttachments(of item: Item, to updatedItem: Item) throws {
+        let source = item.attachmentsDirectoryURL
+        let destination = updatedItem.attachmentsDirectoryURL
+        let fileManager = FileManager.default
+        guard source != destination, fileManager.fileExists(atPath: source.path) else { return }
+
+        if fileManager.fileExists(atPath: destination.path) {
+            for file in try fileManager.contentsOfDirectory(at: source, includingPropertiesForKeys: nil) {
+                try fileManager.moveItem(at: file, to: destination.appendingPathComponent(file.lastPathComponent))
+            }
+            try fileManager.removeItem(at: source)
+        } else {
+            try fileManager.moveItem(at: source, to: destination)
+        }
+    }
 
     /// The CLI doesn't find templates by ID. Their path is relative, as it prints the path in the form it was given.
     private func reference(to item: Item, in project: Project) -> [String] {

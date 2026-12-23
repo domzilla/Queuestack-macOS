@@ -9,7 +9,6 @@
 import DZFoundation
 import Foundation
 
-/// State for a single project's items
 @Observable
 @MainActor
 final class ProjectState {
@@ -27,7 +26,7 @@ final class ProjectState {
     private let service: Service
 
     /// Set if something changed during a load, which may have listed the files before
-    private var needsReload = false
+    private var shouldReload = false
 
     /// Labels fetched from the CLI (includes labels with no active items).
     private var cliLabels: [String] = []
@@ -40,56 +39,32 @@ final class ProjectState {
         self.service = service
     }
 
-    // MARK: - All Items
+    // MARK: Accessors
 
     var allItems: [Item] {
         self.openItems + self.closedItems + self.templateItems
     }
 
+    // MARK: Public
+
     func item(withID id: String) -> Item? {
         self.allItems.first { $0.id == id }
     }
 
-    // MARK: - Loading
-
     func loadItems() async {
         guard !self.isLoading else {
-            self.needsReload = true
+            self.shouldReload = true
             return
         }
 
         self.isLoading = true
         repeat {
-            self.needsReload = false
+            self.shouldReload = false
             await self.load()
-        } while self.needsReload
+        } while self.shouldReload
         self.isLoading = false
     }
 
-    private func load() async {
-        DZLog("load() starting for project: \(self.project.name)")
-        self.error = nil
-
-        do {
-            async let labels = self.service.listLabels(in: self.project)
-            async let categories = self.service.listCategories(in: self.project)
-            self.cliLabels = await (try? labels) ?? []
-            self.cliCategories = await (try? categories) ?? []
-
-            let items = try await self.service.loadAllItems(in: self.project)
-            self.templateItems = items.filter(\.isTemplate)
-            self.openItems = items.filter { !$0.isTemplate && $0.status == .open }
-            self.closedItems = items.filter { !$0.isTemplate && $0.status == .closed }
-            self.updateLabelsAndCategories()
-        } catch {
-            self.error = error
-            DZErrorLog(error)
-        }
-
-        DZLog("load() finished with \(self.allItems.count) items")
-    }
-
-    /// Refresh only specific items that changed (incremental update).
     func refreshItems(at paths: [String]) {
         for path in paths {
             if FileManager.default.fileExists(atPath: path) {
@@ -105,39 +80,12 @@ final class ProjectState {
         self.updateLabelsAndCategories()
     }
 
-    /// Adds the item or replaces its previous version, which may have had another status
-    private func store(_ item: Item) {
-        self.removeItem { $0.id == item.id }
-
-        if item.isTemplate {
-            self.templateItems.append(item)
-        } else if item.status == .closed {
-            self.closedItems.append(item)
-        } else {
-            self.openItems.append(item)
-        }
-    }
-
-    private func removeItem(where matches: (Item) -> Bool) {
-        self.needsReload = self.isLoading
-        self.openItems.removeAll(where: matches)
-        self.closedItems.removeAll(where: matches)
-        self.templateItems.removeAll(where: matches)
-    }
-
-    private func updateLabelsAndCategories() {
-        self.labels = Set(self.cliLabels).union(self.allItems.flatMap(\.labels)).sorted()
-        self.categories = Set(self.cliCategories).union(self.allItems.compactMap(\.category)).sorted()
-    }
-
-    // MARK: - Item Operations
-
-    func createItem(title: String, labels: [String], category: String?, asTemplate: Bool) async throws -> Item {
+    func createItem(title: String, labels: [String], category: String?, isTemplate: Bool) async throws -> Item {
         let item = try await self.service.createItem(
             title: title,
             labels: labels,
             category: category,
-            asTemplate: asTemplate,
+            isTemplate: isTemplate,
             in: self.project
         )
         self.store(item)
@@ -178,8 +126,6 @@ final class ProjectState {
         }
     }
 
-    // MARK: - Attachments
-
     func addAttachments(_ attachments: [String], to item: Item) async throws {
         try await self.service.addAttachments(attachments, to: item, in: self.project)
         self.refreshItems(at: [item.filePath.path])
@@ -188,5 +134,55 @@ final class ProjectState {
     func removeAttachments(_ attachments: [String], from item: Item) async throws {
         try await self.service.removeAttachments(attachments, from: item, in: self.project)
         self.refreshItems(at: [item.filePath.path])
+    }
+
+    // MARK: Private
+
+    private func load() async {
+        DZLog("load() starting for project: \(self.project.name)")
+        self.error = nil
+
+        do {
+            async let labels = self.service.listLabels(in: self.project)
+            async let categories = self.service.listCategories(in: self.project)
+            self.cliLabels = await (try? labels) ?? []
+            self.cliCategories = await (try? categories) ?? []
+
+            let items = try await self.service.loadAllItems(in: self.project)
+            self.templateItems = items.filter(\.isTemplate)
+            self.openItems = items.filter { !$0.isTemplate && $0.status == .open }
+            self.closedItems = items.filter { !$0.isTemplate && $0.status == .closed }
+            self.updateLabelsAndCategories()
+        } catch {
+            self.error = error
+            DZErrorLog(error)
+        }
+
+        DZLog("load() finished with \(self.allItems.count) items")
+    }
+
+    /// Adds the item or replaces its previous version, which may have had another status
+    private func store(_ item: Item) {
+        self.removeItem { $0.id == item.id }
+
+        if item.isTemplate {
+            self.templateItems.append(item)
+        } else if item.status == .closed {
+            self.closedItems.append(item)
+        } else {
+            self.openItems.append(item)
+        }
+    }
+
+    private func removeItem(where matches: (Item) -> Bool) {
+        self.shouldReload = self.isLoading
+        self.openItems.removeAll(where: matches)
+        self.closedItems.removeAll(where: matches)
+        self.templateItems.removeAll(where: matches)
+    }
+
+    private func updateLabelsAndCategories() {
+        self.labels = Set(self.cliLabels).union(self.allItems.flatMap(\.labels)).sorted()
+        self.categories = Set(self.cliCategories).union(self.allItems.compactMap(\.category)).sorted()
     }
 }

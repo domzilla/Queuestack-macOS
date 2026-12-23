@@ -8,7 +8,6 @@
 
 import Foundation
 
-/// Shared services and dependencies available to all windows
 @Observable
 @MainActor
 final class AppServices {
@@ -16,7 +15,6 @@ final class AppServices {
     let service: Service
     let projectState: ProjectStateManager
 
-    /// The open windows
     @ObservationIgnored let windowStates = NSHashTable<WindowState>.weakObjects()
 
     init() {
@@ -24,6 +22,8 @@ final class AppServices {
         self.service = Service(binaryPath: CLIConstants.defaultBinaryPath)
         self.projectState = ProjectStateManager(service: self.service)
     }
+
+    // MARK: Accessors
 
     var allProjects: [Project] {
         self.projects.sidebarTree.allProjects

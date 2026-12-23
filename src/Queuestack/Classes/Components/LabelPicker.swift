@@ -8,16 +8,13 @@
 
 import SwiftUI
 
-/// A picker for selecting existing and adding new labels
 struct LabelPicker: View {
-    let labels: [String]
     @Binding var selectedLabels: Set<String>
+
     /// The label being typed, for the owner to include if it wasn't added explicitly
     @Binding var newLabelText: String
 
-    private var allLabels: [String] {
-        self.selectedLabels.union(self.labels).sorted()
-    }
+    let labels: [String]
 
     var body: some View {
         if self.allLabels.isEmpty {
@@ -67,18 +64,26 @@ struct LabelPicker: View {
         }
     }
 
+    // MARK: Public
+
     static func labels(byAdding newLabelText: String, to labels: Set<String>) -> Set<String> {
         let label = newLabelText.trimmingCharacters(in: .whitespaces)
         return label.isEmpty ? labels : labels.union([label])
+    }
+
+    // MARK: Private
+
+    private var allLabels: [String] {
+        self.selectedLabels.union(self.labels).sorted()
     }
 }
 
 #Preview {
     VStack(alignment: .leading, spacing: 8) {
         LabelPicker(
-            labels: ["bug", "feature"],
             selectedLabels: .constant(["bug"]),
-            newLabelText: .constant("")
+            newLabelText: .constant(""),
+            labels: ["bug", "feature"]
         )
     }
     .padding()

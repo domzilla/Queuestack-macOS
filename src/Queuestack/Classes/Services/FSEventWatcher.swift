@@ -10,7 +10,6 @@ import CoreServices
 import DZFoundation
 import Foundation
 
-/// Watches a directory tree for changes using FSEvents
 @MainActor
 final class FSEventWatcher {
     enum Change {
@@ -22,15 +21,33 @@ final class FSEventWatcher {
 
     private var stream: FSEventStreamRef?
     private var watchedPath = ""
+
     /// FSEvents reports paths with symlinks resolved
     private var resolvedPath = ""
+
     private var onChange: ((Change) -> Void)?
 
     private let latency: CFTimeInterval = 0.3
 
+    /// The stream is scheduled on the main queue
+    private nonisolated static let eventCallback: FSEventStreamCallback = { _, info, count, eventPaths, eventFlags, _ in
+        guard
+            let info,
+            let paths = unsafeBitCast(eventPaths, to: NSArray.self) as? [String] else { return }
+        let flags = Array(UnsafeBufferPointer(start: eventFlags, count: count))
+
+        let watcher = Unmanaged<FSEventWatcher>.fromOpaque(info).takeUnretainedValue()
+
+        MainActor.assumeIsolated {
+            watcher.handleEvents(paths: paths, flags: flags)
+        }
+    }
+
     isolated deinit {
         self.stop()
     }
+
+    // MARK: Public
 
     func start(path: URL, onChange: @escaping (Change) -> Void) {
         self.stop()
@@ -83,21 +100,7 @@ final class FSEventWatcher {
         DZLog("Stopped watching: \(self.watchedPath)")
     }
 
-    // MARK: - FSEvents Callback
-
-    /// The stream is scheduled on the main queue
-    private nonisolated static let eventCallback: FSEventStreamCallback = { _, info, count, eventPaths, eventFlags, _ in
-        guard
-            let info,
-            let paths = unsafeBitCast(eventPaths, to: NSArray.self) as? [String] else { return }
-        let flags = Array(UnsafeBufferPointer(start: eventFlags, count: count))
-
-        let watcher = Unmanaged<FSEventWatcher>.fromOpaque(info).takeUnretainedValue()
-
-        MainActor.assumeIsolated {
-            watcher.handleEvents(paths: paths, flags: flags)
-        }
-    }
+    // MARK: Private
 
     private func handleEvents(paths: [String], flags: [FSEventStreamEventFlags]) {
         var itemPaths: [String] = []

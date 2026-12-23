@@ -9,27 +9,27 @@
 import AppKit
 import SwiftUI
 
-// MARK: - NSTextView Subclass
-
-/// Custom `NSTextView` that intercepts Cmd+S to trigger a save action.
-final class MarkdownNSTextView: NSTextView {
-    var onSave: (() -> Void)?
-
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "s" {
-            self.onSave?()
-            return true
-        }
-        return super.performKeyEquivalent(with: event)
-    }
-}
-
-// MARK: - NSViewRepresentable
-
-struct MarkdownTextView: NSViewRepresentable {
+struct MarkdownTextView {
     @Binding var text: String
     var onSave: () -> Void
 
+    final class Coordinator: NSObject {
+        let parent: MarkdownTextView
+        let highlighter = MarkdownHighlighter()
+        var isUpdating = false
+
+        /// Not the window's, so that it can be cleared without affecting other views
+        let undoManager = UndoManager()
+
+        init(_ parent: MarkdownTextView) {
+            self.parent = parent
+        }
+    }
+}
+
+// MARK: NSViewRepresentable
+
+extension MarkdownTextView: NSViewRepresentable {
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
     }
@@ -67,10 +67,8 @@ struct MarkdownTextView: NSViewRepresentable {
         ))
         textView.setAccessibilityIdentifier("MarkdownTextView.textView")
 
-        // Attach the markdown highlighter
         textView.textStorage?.delegate = context.coordinator.highlighter
 
-        // Set initial text
         textView.string = self.text
 
         scrollView.documentView = textView
@@ -80,7 +78,6 @@ struct MarkdownTextView: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         guard let textView = scrollView.documentView as? MarkdownNSTextView else { return }
 
-        // Update save closure in case it changed
         textView.onSave = self.onSave
 
         // Only push external changes (avoid loop from our own textDidChange)
@@ -92,44 +89,34 @@ struct MarkdownTextView: NSViewRepresentable {
             context.coordinator.isUpdating = false
         }
     }
+}
 
-    // MARK: - Coordinator
+// MARK: NSTextViewDelegate
 
-    final class Coordinator: NSObject, NSTextViewDelegate {
-        let parent: MarkdownTextView
-        let highlighter = MarkdownHighlighter()
-        var isUpdating = false
-        /// Not the window's, so that it can be cleared without affecting other views
-        let undoManager = UndoManager()
+extension MarkdownTextView.Coordinator: NSTextViewDelegate {
+    func undoManager(for _: NSTextView) -> UndoManager? {
+        self.undoManager
+    }
 
-        init(_ parent: MarkdownTextView) {
-            self.parent = parent
+    func textDidChange(_ notification: Notification) {
+        guard !self.isUpdating, let textView = notification.object as? NSTextView else { return }
+
+        // Force text layout to complete synchronously.
+        // Without this, the layout manager defers recalculation after
+        // font-attribute changes from the highlighter, causing the
+        // NSTextView frame to jump asynchronously — visible as
+        // scroll flicker on word-boundary characters (space).
+        if let textLayoutManager = textView.textLayoutManager {
+            textLayoutManager.ensureLayout(for: textLayoutManager.documentRange)
+        } else if
+            let layoutManager = textView.layoutManager,
+            let textContainer = textView.textContainer
+        {
+            layoutManager.ensureLayout(for: textContainer)
         }
 
-        func undoManager(for _: NSTextView) -> UndoManager? {
-            self.undoManager
-        }
-
-        func textDidChange(_ notification: Notification) {
-            guard !self.isUpdating, let textView = notification.object as? NSTextView else { return }
-
-            // Force text layout to complete synchronously.
-            // Without this, the layout manager defers recalculation after
-            // font-attribute changes from the highlighter, causing the
-            // NSTextView frame to jump asynchronously — visible as
-            // scroll flicker on word-boundary characters (space).
-            if let textLayoutManager = textView.textLayoutManager {
-                textLayoutManager.ensureLayout(for: textLayoutManager.documentRange)
-            } else if
-                let layoutManager = textView.layoutManager,
-                let textContainer = textView.textContainer
-            {
-                layoutManager.ensureLayout(for: textContainer)
-            }
-
-            self.isUpdating = true
-            self.parent.text = textView.string
-            self.isUpdating = false
-        }
+        self.isUpdating = true
+        self.parent.text = textView.string
+        self.isUpdating = false
     }
 }

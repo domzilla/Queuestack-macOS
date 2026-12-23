@@ -8,7 +8,6 @@
 
 import Foundation
 
-/// Error type for project addition validation failures.
 enum ProjectAdditionError: LocalizedError {
     case notQueuestackProject(name: String)
     case alreadyAdded(name: String)

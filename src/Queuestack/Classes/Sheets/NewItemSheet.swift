@@ -13,8 +13,6 @@ struct NewItemSheet: View {
     @Environment(WindowState.self) private var windowState
     @Environment(\.dismiss) private var dismiss
 
-    let isTemplate: Bool
-
     @State private var title = ""
     @State private var selectedLabels: Set<String> = []
     @State private var selectedCategory: String?
@@ -25,57 +23,19 @@ struct NewItemSheet: View {
 
     @FocusState private var isTitleFocused: Bool
 
+    let isTemplate: Bool
+
     var body: some View {
         VStack(spacing: 16) {
             Text(self.sheetTitle)
                 .font(.headline)
 
-            // Title field
-            VStack(alignment: .leading, spacing: 4) {
-                Text(String(localized: "Title", comment: "Title field label"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                TextField(
-                    String(localized: "Enter title…", comment: "Title placeholder"),
-                    text: self.$title
-                )
-                .textFieldStyle(.roundedBorder)
-                .focused(self.$isTitleFocused)
-                .accessibilityLabel(Text(
-                    "Title",
-                    tableName: "Accessibility",
-                    bundle: .main,
-                    comment: "Accessibility label for the field that holds the item title"
-                ))
-                .accessibilityIdentifier("NewItemSheet.titleField")
-            }
+            self.titleSection
 
-            // Labels section
-            VStack(alignment: .leading, spacing: 8) {
-                Text(String(localized: "Labels", comment: "Labels section header"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            self.labelsSection
 
-                LabelPicker(
-                    labels: self.windowState.currentProjectState?.labels ?? [],
-                    selectedLabels: self.$selectedLabels,
-                    newLabelText: self.$newLabelText
-                )
-            }
-
-            // Category section (only for non-templates)
             if !self.isTemplate {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(String(localized: "Category", comment: "Category section header"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    CategoryPicker(
-                        categories: self.windowState.currentProjectState?.categories ?? [],
-                        selectedCategory: self.$selectedCategory,
-                        newCategoryText: self.$newCategoryText
-                    )
-                }
+                self.categorySection
             }
 
             if let errorMessage = self.errorMessage {
@@ -85,28 +45,7 @@ struct NewItemSheet: View {
                     .accessibilityIdentifier("NewItemSheet.errorLabel")
             }
 
-            HStack {
-                Button(String(localized: "Cancel", comment: "Cancel button")) {
-                    self.dismiss()
-                }
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("NewItemSheet.cancelButton")
-
-                Spacer()
-
-                Button(String(localized: "Create", comment: "Create button")) {
-                    self.createItem()
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(self.title.trimmingCharacters(in: .whitespaces).isEmpty || self.isCreating)
-                .accessibilityLabel(Text(
-                    "Create",
-                    tableName: "Accessibility",
-                    bundle: .main,
-                    comment: "Accessibility label for the button that creates the item or group"
-                ))
-                .accessibilityIdentifier("NewItemSheet.createButton")
-            }
+            self.buttons
         }
         .padding()
         .frame(width: 400)
@@ -114,6 +53,8 @@ struct NewItemSheet: View {
             self.isTitleFocused = true
         }
     }
+
+    // MARK: Private
 
     private var sheetTitle: String {
         if self.isTemplate {
@@ -138,7 +79,7 @@ struct NewItemSheet: View {
                         selected: self.selectedCategory,
                         newCategoryText: self.newCategoryText
                     ),
-                    asTemplate: self.isTemplate
+                    isTemplate: self.isTemplate
                 )
                 self.dismiss()
             } catch {
@@ -146,6 +87,80 @@ struct NewItemSheet: View {
                 DZErrorLog(error)
             }
             self.isCreating = false
+        }
+    }
+
+    private var titleSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(String(localized: "Title", comment: "Title field label"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            TextField(
+                String(localized: "Enter title…", comment: "Title placeholder"),
+                text: self.$title
+            )
+            .textFieldStyle(.roundedBorder)
+            .focused(self.$isTitleFocused)
+            .accessibilityLabel(Text(
+                "Title",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the field that holds the item title"
+            ))
+            .accessibilityIdentifier("NewItemSheet.titleField")
+        }
+    }
+
+    private var labelsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(String(localized: "Labels", comment: "Labels section header"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            LabelPicker(
+                selectedLabels: self.$selectedLabels,
+                newLabelText: self.$newLabelText,
+                labels: self.windowState.currentProjectState?.labels ?? []
+            )
+        }
+    }
+
+    private var categorySection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(String(localized: "Category", comment: "Category section header"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            CategoryPicker(
+                selectedCategory: self.$selectedCategory,
+                newCategoryText: self.$newCategoryText,
+                categories: self.windowState.currentProjectState?.categories ?? []
+            )
+        }
+    }
+
+    private var buttons: some View {
+        HStack {
+            Button(String(localized: "Cancel", comment: "Cancel button")) {
+                self.dismiss()
+            }
+            .keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier("NewItemSheet.cancelButton")
+
+            Spacer()
+
+            Button(String(localized: "Create", comment: "Create button")) {
+                self.createItem()
+            }
+            .keyboardShortcut(.defaultAction)
+            .disabled(self.title.trimmingCharacters(in: .whitespaces).isEmpty || self.isCreating)
+            .accessibilityLabel(Text(
+                "Create",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the button that creates the item or group"
+            ))
+            .accessibilityIdentifier("NewItemSheet.createButton")
         }
     }
 }

@@ -32,6 +32,8 @@ struct Project: Identifiable, Hashable, Codable {
         self.templateDir = templateDir
     }
 
+    // MARK: Accessors
+
     var stackURL: URL {
         self.path.appendingPathComponent(self.stackDir)
     }
@@ -47,6 +49,8 @@ struct Project: Identifiable, Hashable, Codable {
             && FileManager.default.fileExists(atPath: parent)
             && parent != "/Volumes"
     }
+
+    // MARK: Public
 
     /// Reads the directory names the way the CLI does: the project's config overrides the global one
     mutating func resolveDirectories() {
@@ -77,6 +81,8 @@ struct Project: Identifiable, Hashable, Codable {
         project.resolveDirectories()
         return project
     }
+
+    // MARK: Private
 
     private static func configValue(for key: String, in config: String) -> String? {
         let pattern = "(?m)^\\s*\(key)\\s*=\\s*(?:\"([^\"]+)\"|'([^']+)')"

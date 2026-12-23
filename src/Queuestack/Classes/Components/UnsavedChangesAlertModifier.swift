@@ -1,5 +1,5 @@
 //
-//  UnsavedChangesAlert.swift
+//  UnsavedChangesAlertModifier.swift
 //  Queuestack
 //
 //  Created by Dominic Rodemer on 04/02/2026.
@@ -8,17 +8,15 @@
 
 import SwiftUI
 
-/// Actions available when there are unsaved changes
-enum UnsavedChangesAction {
-    case save
-    case discard
-    case cancel
-}
-
-/// A view modifier that presents an alert for unsaved changes
 struct UnsavedChangesAlertModifier: ViewModifier {
+    enum Action {
+        case save
+        case discard
+        case cancel
+    }
+
     @Binding var isPresented: Bool
-    let onAction: (UnsavedChangesAction) -> Void
+    let onAction: (Action) -> Void
 
     func body(content: Content) -> some View {
         content
@@ -48,10 +46,9 @@ struct UnsavedChangesAlertModifier: ViewModifier {
 }
 
 extension View {
-    /// Presents an alert when there are unsaved changes
     func unsavedChangesAlert(
         isPresented: Binding<Bool>,
-        onAction: @escaping (UnsavedChangesAction) -> Void
+        onAction: @escaping (UnsavedChangesAlertModifier.Action) -> Void
     )
         -> some View
     {

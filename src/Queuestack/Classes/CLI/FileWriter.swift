@@ -8,9 +8,10 @@
 
 import Foundation
 
-/// Writes body content directly to markdown files (preserves frontmatter)
 struct FileWriter {
     private let parser = Parser()
+
+    // MARK: Public
 
     /// Update the body of an item file, preserving frontmatter. Recreates the file if it was deleted externally.
     /// - Returns: The path written to, which differs from the item's if the file was moved externally

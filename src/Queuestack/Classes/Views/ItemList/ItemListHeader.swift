@@ -12,49 +12,9 @@ struct ItemListHeader: View {
     @Environment(WindowState.self) private var windowState
 
     var body: some View {
-        @Bindable var windowState = self.windowState
-
         VStack(alignment: .leading, spacing: 8) {
-            // Row 1: Local search field
-            HStack {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                TextField(
-                    String(localized: "Search locally…", comment: "Local search placeholder"),
-                    text: $windowState.filter.searchQuery
-                )
-                .textFieldStyle(.plain)
-                .accessibilityLabel(Text(
-                    "Search items",
-                    tableName: "Accessibility",
-                    bundle: .main,
-                    comment: "Accessibility label for the field that searches items in the selected project"
-                ))
-                .accessibilityIdentifier("ItemListHeader.searchField")
+            self.searchField
 
-                if !self.windowState.filter.searchQuery.isEmpty {
-                    Button {
-                        self.windowState.filter.searchQuery = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(
-                        "Clear search",
-                        tableName: "Accessibility",
-                        bundle: .main,
-                        comment: "Accessibility label for the button that clears the search field"
-                    ))
-                    .accessibilityIdentifier("ItemListHeader.clearSearchButton")
-                }
-            }
-            .padding(6)
-            .background(.quaternary)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-
-            // Row 2: Filter picker (left) + Category picker (right)
             HStack {
                 self.filterPicker
                 Spacer()
@@ -66,6 +26,8 @@ struct ItemListHeader: View {
         .background(.bar)
         .disabled(self.windowState.selectedProject == nil)
     }
+
+    // MARK: Private
 
     private var filterPicker: some View {
         @Bindable var windowState = self.windowState
@@ -123,6 +85,48 @@ struct ItemListHeader: View {
                 ?? String(localized: "All Categories", comment: "All categories filter option")
         )
         .accessibilityIdentifier("ItemListHeader.categoryPicker")
+    }
+
+    private var searchField: some View {
+        @Bindable var windowState = self.windowState
+
+        return HStack {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(
+                String(localized: "Search locally…", comment: "Local search placeholder"),
+                text: $windowState.filter.searchQuery
+            )
+            .textFieldStyle(.plain)
+            .accessibilityLabel(Text(
+                "Search items",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the field that searches items in the selected project"
+            ))
+            .accessibilityIdentifier("ItemListHeader.searchField")
+
+            if !self.windowState.filter.searchQuery.isEmpty {
+                Button {
+                    self.windowState.filter.searchQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(
+                    "Clear search",
+                    tableName: "Accessibility",
+                    bundle: .main,
+                    comment: "Accessibility label for the button that clears the search field"
+                ))
+                .accessibilityIdentifier("ItemListHeader.clearSearchButton")
+            }
+        }
+        .padding(6)
+        .background(.quaternary)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 }
 

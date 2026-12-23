@@ -10,9 +10,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-// MARK: - SidebarOutlineView
-
-struct SidebarOutlineView: NSViewRepresentable {
+struct SidebarOutlineView {
     private static let columnIdentifier = NSUserInterfaceItemIdentifier("main")
     private static let cellIdentifier = NSUserInterfaceItemIdentifier("SidebarCell")
 
@@ -20,7 +18,11 @@ struct SidebarOutlineView: NSViewRepresentable {
     @Binding var selectedProjectID: UUID?
     let expansion: SidebarExpansion
     let onProjectAddError: (Error) -> Void
+}
 
+// MARK: NSViewRepresentable
+
+extension SidebarOutlineView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSScrollView()
         scrollView.hasVerticalScroller = true
@@ -49,12 +51,10 @@ struct SidebarOutlineView: NSViewRepresentable {
         outlineView.dataSource = context.coordinator
         outlineView.delegate = context.coordinator
 
-        // Register for drag types
         outlineView.registerForDraggedTypes([.sidebarNode, .fileURL])
         outlineView.setDraggingSourceOperationMask(.move, forLocal: true)
         outlineView.setDraggingSourceOperationMask(.copy, forLocal: false)
 
-        // Context menu
         let menu = NSMenu()
         menu.delegate = context.coordinator
 
@@ -106,7 +106,6 @@ struct SidebarOutlineView: NSViewRepresentable {
         // End any active editing before reloading to ensure changes are committed
         outlineView.window?.endEditing(for: nil)
 
-        // Reload data and restore expansion state
         outlineView.reloadData()
         context.coordinator.restoreExpansionState()
         context.coordinator.syncSelection()
@@ -123,19 +122,8 @@ struct SidebarOutlineView: NSViewRepresentable {
     }
 }
 
-/// Per-window expansion state of the groups
-final class SidebarExpansion {
-    var expandedGroupIDs: Set<UUID> = []
-    /// Groups that have been seen, for detecting new ones. `nil` until loaded.
-    var knownGroupIDs: Set<UUID>?
-}
-
-// MARK: - Coordinator
-
 extension SidebarOutlineView {
-    final class Coordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate,
-        NSTextFieldDelegate
-    {
+    final class Coordinator: NSObject {
         var projects: ProjectManager
         var selectedProjectID: UUID?
         var onSelectionChanged: (UUID?) -> Void
@@ -146,6 +134,10 @@ extension SidebarOutlineView {
         private var clickedNode: SidebarNode?
 
         private let expansion: SidebarExpansion
+
+        private enum Keys {
+            static let expandedGroupIDs = "expandedGroupIDs"
+        }
 
         init(
             projects: ProjectManager,
@@ -161,259 +153,7 @@ extension SidebarOutlineView {
             self.onProjectAddError = onProjectAddError
         }
 
-        // MARK: - Data Source
-
-        func outlineView(_: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
-            if item == nil {
-                return self.projects.sidebarTree.count
-            }
-            if let node = item as? SidebarNode, case let .group(group) = node {
-                return group.children.count
-            }
-            return 0
-        }
-
-        func outlineView(_: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
-            if item == nil {
-                return self.projects.sidebarTree[index]
-            }
-            if let node = item as? SidebarNode, case let .group(group) = node {
-                return group.children[index]
-            }
-            fatalError("Invalid item")
-        }
-
-        func outlineView(_: NSOutlineView, isItemExpandable item: Any) -> Bool {
-            if let node = item as? SidebarNode {
-                return node.isGroup
-            }
-            return false
-        }
-
-        // MARK: - Delegate
-
-        func outlineView(_ outlineView: NSOutlineView, viewFor _: NSTableColumn?, item: Any) -> NSView? {
-            guard let node = item as? SidebarNode else { return nil }
-
-            let cellView: NSTableCellView
-            if
-                let reused = outlineView.makeView(withIdentifier: SidebarOutlineView.cellIdentifier, owner: self)
-                as? NSTableCellView
-            {
-                cellView = reused
-            } else {
-                cellView = NSTableCellView()
-                cellView.identifier = SidebarOutlineView.cellIdentifier
-
-                let imageView = NSImageView()
-                imageView.translatesAutoresizingMaskIntoConstraints = false
-                cellView.addSubview(imageView)
-                cellView.imageView = imageView
-                imageView.setAccessibilityElement(false)
-
-                let textField = NSTextField()
-                textField.translatesAutoresizingMaskIntoConstraints = false
-                textField.lineBreakMode = .byTruncatingTail
-                textField.isBordered = false
-                textField.drawsBackground = false
-                textField.isEditable = true
-                textField.delegate = self
-                cellView.addSubview(textField)
-                cellView.textField = textField
-                textField.setAccessibilityIdentifier("SidebarOutlineView.cellTextField")
-
-                NSLayoutConstraint.activate([
-                    imageView.leadingAnchor.constraint(equalTo: cellView.leadingAnchor),
-                    imageView.centerYAnchor.constraint(equalTo: cellView.centerYAnchor),
-                    imageView.widthAnchor.constraint(equalToConstant: 18),
-                    imageView.heightAnchor.constraint(equalToConstant: 18),
-                    textField.leadingAnchor.constraint(equalTo: imageView.trailingAnchor, constant: 4),
-                    textField.trailingAnchor.constraint(equalTo: cellView.trailingAnchor),
-                    textField.centerYAnchor.constraint(equalTo: cellView.centerYAnchor),
-                ])
-            }
-
-            // Store node ID for retrieval during editing
-            cellView.objectValue = node.id
-
-            switch node {
-            case let .group(group):
-                cellView.textField?.stringValue = group.name
-                cellView.textField?.isEditable = true
-                cellView.imageView?.image = NSImage(systemSymbolName: "archivebox", accessibilityDescription: nil)
-            case let .project(project):
-                cellView.textField?.stringValue = project.name
-                cellView.textField?.isEditable = false
-                cellView.imageView?.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
-            }
-
-            return cellView
-        }
-
-        func outlineView(_: NSOutlineView, shouldSelectItem item: Any) -> Bool {
-            guard let node = item as? SidebarNode else { return false }
-            return node.isProject
-        }
-
-        func outlineViewSelectionDidChange(_ notification: Notification) {
-            guard !self.isUpdatingSelection, let outlineView = notification.object as? NSOutlineView else { return }
-
-            let selectedRow = outlineView.selectedRow
-            if selectedRow >= 0, let node = outlineView.item(atRow: selectedRow) as? SidebarNode {
-                self.onSelectionChanged(node.project?.id)
-            } else if self.row(ofProjectWithID: self.selectedProjectID) != nil {
-                // Otherwise its group was collapsed, which shouldn't close the project
-                self.onSelectionChanged(nil)
-            }
-        }
-
-        func outlineViewItemDidExpand(_ notification: Notification) {
-            self.syncSelection()
-
-            guard
-                let node = notification.userInfo?["NSObject"] as? SidebarNode,
-                let group = node.group else { return }
-            self.expansion.expandedGroupIDs.insert(group.id)
-            self.persistExpansionState()
-        }
-
-        func outlineViewItemDidCollapse(_ notification: Notification) {
-            guard
-                let node = notification.userInfo?["NSObject"] as? SidebarNode,
-                let group = node.group else { return }
-            self.expansion.expandedGroupIDs.remove(group.id)
-            self.persistExpansionState()
-        }
-
-        // MARK: - Drag Source
-
-        func outlineView(_: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
-            guard let node = item as? SidebarNode else { return nil }
-
-            let pasteboardItem = NSPasteboardItem()
-            pasteboardItem.setString(node.id.uuidString, forType: .sidebarNode)
-            return pasteboardItem
-        }
-
-        // MARK: - Drop Destination
-
-        func outlineView(
-            _: NSOutlineView,
-            validateDrop info: any NSDraggingInfo,
-            proposedItem item: Any?,
-            proposedChildIndex _: Int
-        )
-            -> NSDragOperation
-        {
-            let pasteboard = info.draggingPasteboard
-
-            // Internal node move
-            if
-                let uuidString = pasteboard.string(forType: .sidebarNode),
-                let draggedID = UUID(uuidString: uuidString)
-            {
-                // Can't drop on self
-                if let targetNode = item as? SidebarNode, targetNode.id == draggedID {
-                    return []
-                }
-
-                // Can't drop group into its own descendants
-                if let targetNode = item as? SidebarNode {
-                    if self.projects.sidebarTree.isAncestor(draggedID, of: targetNode.id) {
-                        return []
-                    }
-                }
-
-                // Must drop into a group or at root
-                if item == nil || (item as? SidebarNode)?.isGroup == true {
-                    return .move
-                }
-
-                return []
-            }
-
-            // External file drop
-            if pasteboard.types?.contains(.fileURL) == true {
-                if item == nil || (item as? SidebarNode)?.isGroup == true {
-                    return .copy
-                }
-            }
-
-            return []
-        }
-
-        func outlineView(
-            _: NSOutlineView,
-            acceptDrop info: any NSDraggingInfo,
-            item: Any?,
-            childIndex index: Int
-        )
-            -> Bool
-        {
-            let pasteboard = info.draggingPasteboard
-            let targetGroupID = (item as? SidebarNode)?.group?.id
-            let insertIndex = index == NSOutlineViewDropOnItemIndex ? 0 : index
-
-            // Internal node move
-            if
-                let uuidString = pasteboard.string(forType: .sidebarNode),
-                let draggedID = UUID(uuidString: uuidString)
-            {
-                Task { @MainActor in
-                    self.projects.moveNode(id: draggedID, toGroupWithID: targetGroupID, at: insertIndex)
-                }
-                return true
-            }
-
-            // External file drop
-            if let items = pasteboard.pasteboardItems {
-                var addedAny = false
-                for item in items {
-                    guard
-                        let urlString = item.string(forType: .fileURL),
-                        let url = URL(string: urlString) else { continue }
-
-                    Task { @MainActor in
-                        do {
-                            try self.projects.validateAndAddProject(from: url, toGroupWithID: targetGroupID)
-                        } catch {
-                            self.onProjectAddError(error)
-                        }
-                    }
-                    addedAny = true
-                }
-                if addedAny {
-                    return true
-                }
-            }
-
-            return false
-        }
-
-        // MARK: - Context Menu
-
-        func menuNeedsUpdate(_ menu: NSMenu) {
-            guard let outlineView else { return }
-
-            let clickedRow = outlineView.clickedRow
-            self.clickedNode = clickedRow >= 0 ? outlineView.item(atRow: clickedRow) as? SidebarNode : nil
-
-            let isProject = self.clickedNode?.isProject == true
-            let isGroup = self.clickedNode?.isGroup == true
-
-            for item in menu.items {
-                switch item.action {
-                case #selector(self.revealInFinder(_:)):
-                    item.isHidden = !isProject
-                case #selector(self.renameItem(_:)):
-                    item.isHidden = !isGroup
-                case #selector(self.removeItem(_:)):
-                    item.isHidden = self.clickedNode == nil
-                default:
-                    break
-                }
-            }
-        }
+        // MARK: Actions
 
         @objc
         func revealInFinder(_: Any?) {
@@ -423,7 +163,7 @@ extension SidebarOutlineView {
 
         @objc
         func renameItem(_: Any?) {
-            guard let outlineView, let node = self.clickedNode, node.isGroup else { return }
+            guard let outlineView = self.outlineView, let node = self.clickedNode, node.isGroup else { return }
 
             let row = outlineView.row(forItem: node)
             guard
@@ -443,33 +183,8 @@ extension SidebarOutlineView {
             }
         }
 
-        // MARK: - Text Field Delegate
+        // MARK: Public
 
-        func controlTextDidEndEditing(_ notification: Notification) {
-            guard
-                let textField = notification.object as? NSTextField,
-                let cellView = textField.superview as? NSTableCellView,
-                let nodeID = cellView.objectValue as? UUID else { return }
-
-            // Only allow renaming groups
-            guard
-                let node = self.projects.sidebarTree.findNode(id: nodeID),
-                node.isGroup else { return }
-
-            let newName = textField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !newName.isEmpty else {
-                // Revert to original name by reloading
-                self.outlineView?.reloadData()
-                self.restoreExpansionState()
-                return
-            }
-
-            self.projects.renameNode(id: nodeID, to: newName)
-        }
-
-        // MARK: - Expansion State
-
-        /// Load persisted expansion state from UserDefaults (called once from makeNSView)
         func initializeExpansionState() {
             guard self.expansion.knownGroupIDs == nil else { return }
 
@@ -483,19 +198,32 @@ extension SidebarOutlineView {
         }
 
         func restoreExpansionState() {
-            guard let outlineView else { return }
+            guard let outlineView = self.outlineView else { return }
 
-            // Detect new groups and default them to expanded
             let currentGroupIDs = self.collectGroupIDs(from: self.projects.sidebarTree)
             let newGroupIDs = currentGroupIDs.subtracting(self.expansion.knownGroupIDs ?? [])
             self.expansion.expandedGroupIDs.formUnion(newGroupIDs)
             self.expansion.knownGroupIDs = currentGroupIDs
 
-            // Clean up deleted groups
             self.expansion.expandedGroupIDs.formIntersection(currentGroupIDs)
 
             self.restoreExpansion(for: self.projects.sidebarTree, in: outlineView)
         }
+
+        func syncSelection() {
+            guard let outlineView = self.outlineView else { return }
+
+            self.isUpdatingSelection = true
+            defer { self.isUpdatingSelection = false }
+
+            if let row = self.row(ofProjectWithID: self.selectedProjectID) {
+                outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+            } else {
+                outlineView.deselectAll(nil)
+            }
+        }
+
+        // MARK: Private
 
         private func restoreExpansion(for nodes: [SidebarNode], in outlineView: NSOutlineView) {
             for node in nodes {
@@ -526,26 +254,280 @@ extension SidebarOutlineView {
             UserDefaults.standard.set(strings, forKey: Keys.expandedGroupIDs)
         }
 
-        private enum Keys {
-            static let expandedGroupIDs = "expandedGroupIDs"
-        }
-
-        func syncSelection() {
-            guard let outlineView = self.outlineView else { return }
-
-            self.isUpdatingSelection = true
-            defer { self.isUpdatingSelection = false }
-
-            if let row = self.row(ofProjectWithID: self.selectedProjectID) {
-                outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-            } else {
-                outlineView.deselectAll(nil)
-            }
-        }
-
         private func row(ofProjectWithID id: UUID?) -> Int? {
             guard let id, let outlineView = self.outlineView else { return nil }
             return (0..<outlineView.numberOfRows).first { (outlineView.item(atRow: $0) as? SidebarNode)?.id == id }
         }
+    }
+}
+
+// MARK: NSOutlineViewDataSource
+
+extension SidebarOutlineView.Coordinator: NSOutlineViewDataSource {
+    func outlineView(_: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
+        if item == nil {
+            return self.projects.sidebarTree.count
+        }
+        if let node = item as? SidebarNode, case let .group(group) = node {
+            return group.children.count
+        }
+        return 0
+    }
+
+    func outlineView(_: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
+        if item == nil {
+            return self.projects.sidebarTree[index]
+        }
+        if let node = item as? SidebarNode, case let .group(group) = node {
+            return group.children[index]
+        }
+        fatalError("Invalid item")
+    }
+
+    func outlineView(_: NSOutlineView, isItemExpandable item: Any) -> Bool {
+        if let node = item as? SidebarNode {
+            return node.isGroup
+        }
+        return false
+    }
+
+    func outlineView(_: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
+        guard let node = item as? SidebarNode else { return nil }
+
+        let pasteboardItem = NSPasteboardItem()
+        pasteboardItem.setString(node.id.uuidString, forType: .sidebarNode)
+        return pasteboardItem
+    }
+
+    func outlineView(
+        _: NSOutlineView,
+        validateDrop info: any NSDraggingInfo,
+        proposedItem item: Any?,
+        proposedChildIndex _: Int
+    )
+        -> NSDragOperation
+    {
+        let pasteboard = info.draggingPasteboard
+
+        if
+            let uuidString = pasteboard.string(forType: .sidebarNode),
+            let draggedID = UUID(uuidString: uuidString)
+        {
+            if let targetNode = item as? SidebarNode, targetNode.id == draggedID {
+                return []
+            }
+
+            if let targetNode = item as? SidebarNode {
+                if self.projects.sidebarTree.isAncestor(draggedID, of: targetNode.id) {
+                    return []
+                }
+            }
+
+            if item == nil || (item as? SidebarNode)?.isGroup == true {
+                return .move
+            }
+
+            return []
+        }
+
+        if pasteboard.types?.contains(.fileURL) == true {
+            if item == nil || (item as? SidebarNode)?.isGroup == true {
+                return .copy
+            }
+        }
+
+        return []
+    }
+
+    func outlineView(
+        _: NSOutlineView,
+        acceptDrop info: any NSDraggingInfo,
+        item: Any?,
+        childIndex index: Int
+    )
+        -> Bool
+    {
+        let pasteboard = info.draggingPasteboard
+        let targetGroupID = (item as? SidebarNode)?.group?.id
+        let insertIndex = index == NSOutlineViewDropOnItemIndex ? 0 : index
+
+        if
+            let uuidString = pasteboard.string(forType: .sidebarNode),
+            let draggedID = UUID(uuidString: uuidString)
+        {
+            Task { @MainActor in
+                self.projects.moveNode(id: draggedID, toGroupWithID: targetGroupID, at: insertIndex)
+            }
+            return true
+        }
+
+        if let items = pasteboard.pasteboardItems {
+            var hasAddedAny = false
+            for item in items {
+                guard
+                    let urlString = item.string(forType: .fileURL),
+                    let url = URL(string: urlString) else { continue }
+
+                Task { @MainActor in
+                    do {
+                        try self.projects.validateAndAddProject(from: url, toGroupWithID: targetGroupID)
+                    } catch {
+                        self.onProjectAddError(error)
+                    }
+                }
+                hasAddedAny = true
+            }
+            if hasAddedAny {
+                return true
+            }
+        }
+
+        return false
+    }
+}
+
+// MARK: NSOutlineViewDelegate
+
+extension SidebarOutlineView.Coordinator: NSOutlineViewDelegate {
+    func outlineView(_ outlineView: NSOutlineView, viewFor _: NSTableColumn?, item: Any) -> NSView? {
+        guard let node = item as? SidebarNode else { return nil }
+
+        let cellView: NSTableCellView
+        if
+            let reused = outlineView.makeView(withIdentifier: SidebarOutlineView.cellIdentifier, owner: self)
+            as? NSTableCellView
+        {
+            cellView = reused
+        } else {
+            cellView = NSTableCellView()
+            cellView.identifier = SidebarOutlineView.cellIdentifier
+
+            let imageView = NSImageView()
+            imageView.translatesAutoresizingMaskIntoConstraints = false
+            cellView.addSubview(imageView)
+            cellView.imageView = imageView
+            imageView.setAccessibilityElement(false)
+
+            let textField = NSTextField()
+            textField.translatesAutoresizingMaskIntoConstraints = false
+            textField.lineBreakMode = .byTruncatingTail
+            textField.isBordered = false
+            textField.drawsBackground = false
+            textField.isEditable = true
+            textField.delegate = self
+            cellView.addSubview(textField)
+            cellView.textField = textField
+            textField.setAccessibilityIdentifier("SidebarOutlineView.cellTextField")
+
+            NSLayoutConstraint.activate([
+                imageView.leadingAnchor.constraint(equalTo: cellView.leadingAnchor),
+                imageView.centerYAnchor.constraint(equalTo: cellView.centerYAnchor),
+                imageView.widthAnchor.constraint(equalToConstant: 18),
+                imageView.heightAnchor.constraint(equalToConstant: 18),
+                textField.leadingAnchor.constraint(equalTo: imageView.trailingAnchor, constant: 4),
+                textField.trailingAnchor.constraint(equalTo: cellView.trailingAnchor),
+                textField.centerYAnchor.constraint(equalTo: cellView.centerYAnchor),
+            ])
+        }
+
+        cellView.objectValue = node.id
+
+        switch node {
+        case let .group(group):
+            cellView.textField?.stringValue = group.name
+            cellView.textField?.isEditable = true
+            cellView.imageView?.image = NSImage(systemSymbolName: "archivebox", accessibilityDescription: nil)
+        case let .project(project):
+            cellView.textField?.stringValue = project.name
+            cellView.textField?.isEditable = false
+            cellView.imageView?.image = NSImage(systemSymbolName: "folder", accessibilityDescription: nil)
+        }
+
+        return cellView
+    }
+
+    func outlineView(_: NSOutlineView, shouldSelectItem item: Any) -> Bool {
+        guard let node = item as? SidebarNode else { return false }
+        return node.isProject
+    }
+
+    func outlineViewSelectionDidChange(_ notification: Notification) {
+        guard !self.isUpdatingSelection, let outlineView = notification.object as? NSOutlineView else { return }
+
+        let selectedRow = outlineView.selectedRow
+        if selectedRow >= 0, let node = outlineView.item(atRow: selectedRow) as? SidebarNode {
+            self.onSelectionChanged(node.project?.id)
+        } else if self.row(ofProjectWithID: self.selectedProjectID) != nil {
+            // Otherwise its group was collapsed, which shouldn't close the project
+            self.onSelectionChanged(nil)
+        }
+    }
+
+    func outlineViewItemDidExpand(_ notification: Notification) {
+        self.syncSelection()
+
+        guard
+            let node = notification.userInfo?["NSObject"] as? SidebarNode,
+            let group = node.group else { return }
+        self.expansion.expandedGroupIDs.insert(group.id)
+        self.persistExpansionState()
+    }
+
+    func outlineViewItemDidCollapse(_ notification: Notification) {
+        guard
+            let node = notification.userInfo?["NSObject"] as? SidebarNode,
+            let group = node.group else { return }
+        self.expansion.expandedGroupIDs.remove(group.id)
+        self.persistExpansionState()
+    }
+}
+
+// MARK: NSMenuDelegate
+
+extension SidebarOutlineView.Coordinator: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard let outlineView = self.outlineView else { return }
+
+        let clickedRow = outlineView.clickedRow
+        self.clickedNode = clickedRow >= 0 ? outlineView.item(atRow: clickedRow) as? SidebarNode : nil
+
+        let isProject = self.clickedNode?.isProject == true
+        let isGroup = self.clickedNode?.isGroup == true
+
+        for item in menu.items {
+            switch item.action {
+            case #selector(self.revealInFinder(_:)):
+                item.isHidden = !isProject
+            case #selector(self.renameItem(_:)):
+                item.isHidden = !isGroup
+            case #selector(self.removeItem(_:)):
+                item.isHidden = self.clickedNode == nil
+            default:
+                break
+            }
+        }
+    }
+}
+
+// MARK: NSTextFieldDelegate
+
+extension SidebarOutlineView.Coordinator: NSTextFieldDelegate {
+    func controlTextDidEndEditing(_ notification: Notification) {
+        guard
+            let textField = notification.object as? NSTextField,
+            let cellView = textField.superview as? NSTableCellView,
+            let nodeID = cellView.objectValue as? UUID,
+            let node = self.projects.sidebarTree.findNode(id: nodeID),
+            node.isGroup else { return }
+
+        let newName = textField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !newName.isEmpty else {
+            // Revert to original name by reloading
+            self.outlineView?.reloadData()
+            self.restoreExpansionState()
+            return
+        }
+
+        self.projects.renameNode(id: nodeID, to: newName)
     }
 }

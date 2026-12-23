@@ -19,10 +19,14 @@ struct ItemFilter: Equatable {
         case templates
     }
 
+    // MARK: Accessors
+
     /// Templates have no category
     var activeCategory: String? {
         self.mode == .templates ? nil : self.category
     }
+
+    // MARK: Public
 
     /// The mode isn't checked, it determines which items to filter in the first place
     func matches(_ item: Item) -> Bool {

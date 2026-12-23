@@ -8,7 +8,6 @@
 
 import SwiftUI
 
-/// A toggle button for selecting/deselecting a label
 struct LabelToggleButton: View {
     let label: String
     let isSelected: Bool

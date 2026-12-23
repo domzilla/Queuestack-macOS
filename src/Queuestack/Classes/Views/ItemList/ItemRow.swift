@@ -21,7 +21,7 @@ struct ItemRow: View {
         .padding(.vertical, 4)
     }
 
-    // MARK: - Title Line
+    // MARK: Private
 
     private var titleLine: some View {
         HStack(spacing: 6) {
@@ -48,8 +48,6 @@ struct ItemRow: View {
         }
     }
 
-    // MARK: - Labels Line
-
     private var labelsLine: some View {
         FlowLayout(spacing: 4) {
             ForEach(self.item.labels.sorted(), id: \.self) { label in
@@ -57,8 +55,6 @@ struct ItemRow: View {
             }
         }
     }
-
-    // MARK: - Pills
 
     private func categoryPill(_ text: String) -> some View {
         Text(text)
@@ -86,7 +82,6 @@ struct ItemRow: View {
 
 #Preview {
     List {
-        // With category + labels
         ItemRow(item: Item(
             id: "1",
             title: "Fix the heartbeat skip when disconnected",
@@ -101,7 +96,6 @@ struct ItemRow: View {
             isTemplate: false
         ))
 
-        // Without category, with label
         ItemRow(item: Item(
             id: "2",
             title: "Upgrade @slack/bolt to 4.7.0",
@@ -116,7 +110,6 @@ struct ItemRow: View {
             isTemplate: false
         ))
 
-        // Without category, without labels
         ItemRow(item: Item(
             id: "3",
             title: "Upgrade @slack/bolt to 4.7.0",
@@ -131,7 +124,6 @@ struct ItemRow: View {
             isTemplate: false
         ))
 
-        // With category + many labels
         ItemRow(item: Item(
             id: "4",
             title: "Fix the heartbeat skip when disconnected",

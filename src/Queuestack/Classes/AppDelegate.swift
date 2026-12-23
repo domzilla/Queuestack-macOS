@@ -8,11 +8,13 @@
 
 import AppKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject {
     let services = AppServices()
+}
 
-    // MARK: NSApplicationDelegate
+// MARK: NSApplicationDelegate
 
+extension AppDelegate: NSApplicationDelegate {
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
         let unsavedWindows = self.services.windowStates.allObjects.filter(\.hasUnsavedBodyChanges)
         guard !unsavedWindows.isEmpty else { return .terminateNow }

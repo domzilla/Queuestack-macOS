@@ -13,8 +13,6 @@ struct EditItemSheet: View {
     @Environment(WindowState.self) private var windowState
     @Environment(\.dismiss) private var dismiss
 
-    let item: Item
-
     @State private var title: String
     @State private var selectedLabels: Set<String>
     @State private var selectedCategory: String?
@@ -22,6 +20,8 @@ struct EditItemSheet: View {
     @State private var newCategoryText = ""
     @State private var isSaving = false
     @State private var errorMessage: String?
+
+    let item: Item
 
     init(item: Item) {
         self.item = item
@@ -35,51 +35,12 @@ struct EditItemSheet: View {
             Text(String(localized: "Edit Item", comment: "Edit item sheet title"))
                 .font(.headline)
 
-            // Title field
-            VStack(alignment: .leading, spacing: 4) {
-                Text(String(localized: "Title", comment: "Title field label"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                TextField(
-                    String(localized: "Enter title…", comment: "Title placeholder"),
-                    text: self.$title
-                )
-                .textFieldStyle(.roundedBorder)
-                .accessibilityLabel(Text(
-                    "Title",
-                    tableName: "Accessibility",
-                    bundle: .main,
-                    comment: "Accessibility label for the field that holds the item title"
-                ))
-                .accessibilityIdentifier("EditItemSheet.titleField")
-            }
+            self.titleSection
 
-            // Labels section
-            VStack(alignment: .leading, spacing: 8) {
-                Text(String(localized: "Labels", comment: "Labels section header"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            self.labelsSection
 
-                LabelPicker(
-                    labels: self.windowState.currentProjectState?.labels ?? [],
-                    selectedLabels: self.$selectedLabels,
-                    newLabelText: self.$newLabelText
-                )
-            }
-
-            // Category section (only for non-templates)
             if !self.item.isTemplate {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(String(localized: "Category", comment: "Category section header"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    CategoryPicker(
-                        categories: self.windowState.currentProjectState?.categories ?? [],
-                        selectedCategory: self.$selectedCategory,
-                        newCategoryText: self.$newCategoryText
-                    )
-                }
+                self.categorySection
             }
 
             if let errorMessage = self.errorMessage {
@@ -89,32 +50,13 @@ struct EditItemSheet: View {
                     .accessibilityIdentifier("EditItemSheet.errorLabel")
             }
 
-            HStack {
-                Button(String(localized: "Cancel", comment: "Cancel button")) {
-                    self.dismiss()
-                }
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("EditItemSheet.cancelButton")
-
-                Spacer()
-
-                Button(String(localized: "Save", comment: "Save button")) {
-                    self.saveChanges()
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(self.title.trimmingCharacters(in: .whitespaces).isEmpty || self.isSaving)
-                .accessibilityLabel(Text(
-                    "Save",
-                    tableName: "Accessibility",
-                    bundle: .main,
-                    comment: "Accessibility label for the button that saves the item changes"
-                ))
-                .accessibilityIdentifier("EditItemSheet.saveButton")
-            }
+            self.buttons
         }
         .padding()
         .frame(width: 400)
     }
+
+    // MARK: Private
 
     private func saveChanges() {
         guard let projectState = self.windowState.currentProjectState else { return }
@@ -139,6 +81,79 @@ struct EditItemSheet: View {
                 DZErrorLog(error)
             }
             self.isSaving = false
+        }
+    }
+
+    private var titleSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(String(localized: "Title", comment: "Title field label"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            TextField(
+                String(localized: "Enter title…", comment: "Title placeholder"),
+                text: self.$title
+            )
+            .textFieldStyle(.roundedBorder)
+            .accessibilityLabel(Text(
+                "Title",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the field that holds the item title"
+            ))
+            .accessibilityIdentifier("EditItemSheet.titleField")
+        }
+    }
+
+    private var labelsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(String(localized: "Labels", comment: "Labels section header"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            LabelPicker(
+                selectedLabels: self.$selectedLabels,
+                newLabelText: self.$newLabelText,
+                labels: self.windowState.currentProjectState?.labels ?? []
+            )
+        }
+    }
+
+    private var categorySection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(String(localized: "Category", comment: "Category section header"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            CategoryPicker(
+                selectedCategory: self.$selectedCategory,
+                newCategoryText: self.$newCategoryText,
+                categories: self.windowState.currentProjectState?.categories ?? []
+            )
+        }
+    }
+
+    private var buttons: some View {
+        HStack {
+            Button(String(localized: "Cancel", comment: "Cancel button")) {
+                self.dismiss()
+            }
+            .keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier("EditItemSheet.cancelButton")
+
+            Spacer()
+
+            Button(String(localized: "Save", comment: "Save button")) {
+                self.saveChanges()
+            }
+            .keyboardShortcut(.defaultAction)
+            .disabled(self.title.trimmingCharacters(in: .whitespaces).isEmpty || self.isSaving)
+            .accessibilityLabel(Text(
+                "Save",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the button that saves the item changes"
+            ))
+            .accessibilityIdentifier("EditItemSheet.saveButton")
         }
     }
 }

@@ -13,56 +13,23 @@ import UniformTypeIdentifiers
 struct ProjectSidebar: View {
     @Environment(WindowState.self) private var windowState
 
-    @State private var showingAddProjectPicker = false
-    @State private var showingAddGroupSheet = false
+    @State private var isShowingAddProjectPicker = false
+    @State private var isShowingAddGroupSheet = false
+
     /// Outlives the outline view, which is replaced by the search results
     @State private var expansion = SidebarExpansion()
-    @State private var showingUnsavedAlert = false
-    @State private var pendingProjectID: UUID?
-    @State private var showingProjectError = false
-    @State private var projectErrorMessage = ""
-    @State private var showingLoadError = false
 
-    private var showSearchResults: Bool {
-        !self.windowState.globalSearchQuery.trimmingCharacters(in: .whitespaces).isEmpty
-    }
+    @State private var isShowingUnsavedAlert = false
+    @State private var pendingProjectID: UUID?
+    @State private var isShowingProjectError = false
+    @State private var projectErrorMessage = ""
+    @State private var isShowingLoadError = false
 
     var body: some View {
-        self.sidebarContent
-            .navigationTitle(String(localized: "Projects", comment: "Sidebar title"))
-            .fileImporter(
-                isPresented: self.$showingAddProjectPicker,
-                allowedContentTypes: [.folder]
-            ) { result in
-                self.handleAddProjectResult(result)
-            }
-            .sheet(isPresented: self.$showingAddGroupSheet) {
-                AddGroupSheet()
-            }
-            .alert(
-                String(localized: "Cannot Add Project", comment: "Add project error alert title"),
-                isPresented: self.$showingProjectError
-            ) {
-                Button(String(localized: "OK", comment: "OK button"), role: .cancel) {}
-                    .accessibilityIdentifier("ProjectSidebar.projectErrorOKButton")
-            } message: {
-                Text(self.projectErrorMessage)
-            }
-            .alert(
-                String(localized: "Failed to Load Sidebar", comment: "Sidebar load error alert title"),
-                isPresented: self.$showingLoadError
-            ) {
-                Button(String(localized: "OK", comment: "OK button"), role: .cancel) {}
-                    .accessibilityIdentifier("ProjectSidebar.loadErrorOKButton")
-            } message: {
-                Text(String(
-                    localized: "The sidebar data could not be read. Your projects are safe, but you may need to re-add them.",
-                    comment: "Sidebar load error alert message"
-                ))
-            }
+        self.contentWithDialogs
             .onAppear {
                 if self.windowState.services.projects.loadError != nil {
-                    self.showingLoadError = true
+                    self.isShowingLoadError = true
                 }
             }
             .onChange(of: self.windowState.selectedProjectID) { oldValue, newValue in
@@ -75,7 +42,7 @@ struct ProjectSidebar: View {
                     self.windowState.selectedProjectID = nil
                 }
             }
-            .unsavedChangesAlert(isPresented: self.$showingUnsavedAlert) { action in
+            .unsavedChangesAlert(isPresented: self.$isShowingUnsavedAlert) { action in
                 switch action {
                 case .save:
                     if self.windowState.saveBodyChanges() {
@@ -92,25 +59,28 @@ struct ProjectSidebar: View {
             }
     }
 
+    // MARK: Private
+
+    private var shouldShowSearchResults: Bool {
+        !self.windowState.globalSearchQuery.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
     private func handleProjectSelectionChange(from oldID: UUID?, to newID: UUID?) {
-        // If selecting the same project, do nothing
         if newID == oldID {
             return
         }
 
         // If we're in the middle of handling unsaved changes, ignore further changes
-        if self.showingUnsavedAlert {
+        if self.isShowingUnsavedAlert {
             return
         }
 
-        // If there are unsaved changes, show dialog
         if self.windowState.hasUnsavedBodyChanges {
             self.pendingProjectID = newID
             // Revert selection immediately to prevent project loading
             self.windowState.selectedProjectID = oldID
-            self.showingUnsavedAlert = true
+            self.isShowingUnsavedAlert = true
         } else {
-            // No unsaved changes, proceed with project change
             self.windowState.handleProjectSelectionChange()
         }
     }
@@ -119,13 +89,12 @@ struct ProjectSidebar: View {
         let pendingID = self.pendingProjectID // nil if the project was deselected or removed
         // Clear first to allow onChange to proceed normally
         self.pendingProjectID = nil
-        self.showingUnsavedAlert = false
+        self.isShowingUnsavedAlert = false
         self.windowState.clearBodyEditing()
         self.windowState.selectedProjectID = pendingID
     }
 
     private func revertProjectSelection() {
-        // Selection was already reverted, just clear pending
         self.pendingProjectID = nil
         self.windowState.cancelPendingNavigation()
     }
@@ -141,21 +110,21 @@ struct ProjectSidebar: View {
                 self.windowState.selectProject(project)
             } catch {
                 self.projectErrorMessage = error.localizedDescription
-                self.showingProjectError = true
+                self.isShowingProjectError = true
             }
 
         case let .failure(error):
             // User cancelled or error - ignore cancellation
             if (error as NSError).code != NSUserCancelledError {
                 self.projectErrorMessage = error.localizedDescription
-                self.showingProjectError = true
+                self.isShowingProjectError = true
             }
         }
     }
 
     @ViewBuilder
     private var sidebarContent: some View {
-        if self.showSearchResults {
+        if self.shouldShowSearchResults {
             GlobalSearchResultsList()
         } else {
             @Bindable var windowState = self.windowState
@@ -165,7 +134,7 @@ struct ProjectSidebar: View {
                 expansion: self.expansion,
                 onProjectAddError: { error in
                     self.projectErrorMessage = error.localizedDescription
-                    self.showingProjectError = true
+                    self.isShowingProjectError = true
                 }
             )
             .safeAreaInset(edge: .bottom) {
@@ -178,7 +147,7 @@ struct ProjectSidebar: View {
         HStack {
             Menu {
                 Button {
-                    self.showingAddProjectPicker = true
+                    self.isShowingAddProjectPicker = true
                 } label: {
                     SwiftUI.Label(
                         String(localized: "Add Project…", comment: "Menu item to add project"),
@@ -188,7 +157,7 @@ struct ProjectSidebar: View {
                 .accessibilityIdentifier("ProjectSidebar.addProjectButton")
 
                 Button {
-                    self.showingAddGroupSheet = true
+                    self.isShowingAddGroupSheet = true
                 } label: {
                     SwiftUI.Label(
                         String(localized: "Add Group…", comment: "Menu item to add group"),
@@ -213,6 +182,41 @@ struct ProjectSidebar: View {
             .accessibilityIdentifier("ProjectSidebar.addMenu")
             Spacer()
         }
+    }
+
+    private var contentWithDialogs: some View {
+        self.sidebarContent
+            .navigationTitle(String(localized: "Projects", comment: "Sidebar title"))
+            .fileImporter(
+                isPresented: self.$isShowingAddProjectPicker,
+                allowedContentTypes: [.folder]
+            ) { result in
+                self.handleAddProjectResult(result)
+            }
+            .sheet(isPresented: self.$isShowingAddGroupSheet) {
+                AddGroupSheet()
+            }
+            .alert(
+                String(localized: "Cannot Add Project", comment: "Add project error alert title"),
+                isPresented: self.$isShowingProjectError
+            ) {
+                Button(String(localized: "OK", comment: "OK button"), role: .cancel) {}
+                    .accessibilityIdentifier("ProjectSidebar.projectErrorOKButton")
+            } message: {
+                Text(self.projectErrorMessage)
+            }
+            .alert(
+                String(localized: "Failed to Load Sidebar", comment: "Sidebar load error alert title"),
+                isPresented: self.$isShowingLoadError
+            ) {
+                Button(String(localized: "OK", comment: "OK button"), role: .cancel) {}
+                    .accessibilityIdentifier("ProjectSidebar.loadErrorOKButton")
+            } message: {
+                Text(String(
+                    localized: "The sidebar data could not be read. Your projects are safe, but you may need to re-add them.",
+                    comment: "Sidebar load error alert message"
+                ))
+            }
     }
 }
 

@@ -8,7 +8,6 @@
 
 import AppKit
 
-/// Custom row view with rounded background.
 final class AttachmentRowView: NSTableRowView {
     override func drawSelection(in _: NSRect) {
         guard self.selectionHighlightStyle != .none else { return }

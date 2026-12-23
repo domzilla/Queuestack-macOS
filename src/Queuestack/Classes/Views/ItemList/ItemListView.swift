@@ -16,7 +16,6 @@ struct ItemListView: View {
             if let projectState = self.windowState.currentProjectState {
                 self.itemListContent(projectState)
             } else {
-                // Empty state when no project selected
                 Color.clear
             }
         }
@@ -30,6 +29,8 @@ struct ItemListView: View {
             }
         }
     }
+
+    // MARK: Private
 
     @ViewBuilder
     private func itemListContent(_ projectState: ProjectState) -> some View {

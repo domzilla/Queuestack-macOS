@@ -8,10 +8,11 @@
 
 import Foundation
 
-/// Represents either a group or a project in the sidebar tree
 enum SidebarNode: Identifiable, Hashable, Codable {
     case group(Group)
     case project(Project)
+
+    // MARK: Accessors
 
     var id: UUID {
         switch self {
@@ -52,26 +53,9 @@ enum SidebarNode: Identifiable, Hashable, Codable {
     }
 }
 
-// MARK: - Tree Operations
-
 extension [SidebarNode] {
-    /// Find a node by ID anywhere in the tree
-    func findNode(id: UUID) -> SidebarNode? {
-        for node in self {
-            if node.id == id { return node }
-            if let found = node.children.findNode(id: id) {
-                return found
-            }
-        }
-        return nil
-    }
+    // MARK: Accessors
 
-    /// Find a project by ID anywhere in the tree
-    func findProject(id: UUID) -> Project? {
-        self.findNode(id: id)?.project
-    }
-
-    /// Get all projects in the tree (flattened)
     var allProjects: [Project] {
         self.flatMap { node -> [Project] in
             switch node {
@@ -83,7 +67,22 @@ extension [SidebarNode] {
         }
     }
 
-    /// Remove a node by ID from anywhere in the tree
+    // MARK: Public
+
+    func findNode(id: UUID) -> SidebarNode? {
+        for node in self {
+            if node.id == id { return node }
+            if let found = node.children.findNode(id: id) {
+                return found
+            }
+        }
+        return nil
+    }
+
+    func findProject(id: UUID) -> Project? {
+        self.findNode(id: id)?.project
+    }
+
     mutating func removeNode(id: UUID) -> SidebarNode? {
         for i in self.indices {
             if self[i].id == id {
@@ -97,18 +96,16 @@ extension [SidebarNode] {
         return nil
     }
 
-    /// Find the parent group ID of a node (nil if at root)
+    /// `nil` if the node is at the root
     func findParentID(of nodeID: UUID) -> UUID? {
         for node in self {
             if node.id == nodeID {
                 return nil // Found at this level, no parent in this scope
             }
             if case let .group(group) = node {
-                // Check if the target is a direct child
                 if group.children.contains(where: { $0.id == nodeID }) {
                     return group.id
                 }
-                // Recursively search in children
                 if let parentID = group.children.findParentID(of: nodeID) {
                     return parentID
                 }
@@ -117,7 +114,6 @@ extension [SidebarNode] {
         return nil
     }
 
-    /// Check if nodeID is an ancestor of potentialDescendantID
     func isAncestor(_ nodeID: UUID, of potentialDescendantID: UUID) -> Bool {
         guard let node = self.findNode(id: nodeID), case let .group(group) = node else {
             return false
@@ -140,12 +136,10 @@ extension [SidebarNode] {
         }
     }
 
-    /// Find the index of a node within its parent (or root)
     func indexOfNode(id: UUID) -> Int? {
         self.firstIndex(where: { $0.id == id })
     }
 
-    /// Check if a project with the given path already exists
     func containsProject(at path: URL) -> Bool {
         self.allProjects.contains { $0.path == path }
     }

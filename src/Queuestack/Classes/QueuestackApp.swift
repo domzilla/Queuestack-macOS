@@ -12,13 +12,12 @@ import SwiftUI
 
 @main
 struct QueuestackApp: App {
+    @Environment(\.openWindow) private var openWindow
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @State private var updateController = UpdateController()
     @FocusedValue(\.windowState) private var focusedWindowState
-    @Environment(\.openWindow) private var openWindow
 
     init() {
-        // Disable window tabbing - app uses separate windows, not tabs
         NSWindow.allowsAutomaticWindowTabbing = false
     }
 

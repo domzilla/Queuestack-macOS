@@ -8,10 +8,9 @@
 
 import Sparkle
 
-/// Manages Sparkle software updates
 @Observable
 @MainActor
-final class UpdateController: NSObject, SPUStandardUserDriverDelegate {
+final class UpdateController: NSObject {
     private(set) var canCheckForUpdates = false
 
     private var controller: SPUStandardUpdaterController!
@@ -35,11 +34,17 @@ final class UpdateController: NSObject, SPUStandardUserDriverDelegate {
         }
     }
 
-    nonisolated func supportsGentleScheduledUpdateReminders() -> Bool {
-        true
-    }
+    // MARK: Public
 
     func checkForUpdates() {
         self.controller.checkForUpdates(nil)
+    }
+}
+
+// MARK: SPUStandardUserDriverDelegate
+
+extension UpdateController: SPUStandardUserDriverDelegate {
+    nonisolated func supportsGentleScheduledUpdateReminders() -> Bool {
+        true
     }
 }

@@ -9,9 +9,10 @@
 import DZFoundation
 import Foundation
 
-/// Reads queuestack item markdown files
 struct FileReader {
     private let parser = Parser()
+
+    // MARK: Public
 
     func readItem(at path: URL, project: Project) throws -> Item {
         let content = try String(contentsOf: path, encoding: .utf8)

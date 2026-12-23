@@ -10,17 +10,13 @@ import AppKit
 import DZFoundation
 import Foundation
 
-/// Per-window state for selection, editing, filtering, and search
 @Observable
 @MainActor
 final class WindowState {
-    // MARK: - Shared Services
-
     let services: AppServices
 
-    // MARK: - Selection State
-
     var selectedProjectID: UUID?
+
     var selectedItemID: String? {
         didSet {
             if self.selectedItemID != oldValue {
@@ -32,34 +28,17 @@ final class WindowState {
     /// Kept separately because a moved file can briefly disappear before it shows up at its new path.
     private var selectedItemStatus: Item.Status?
 
-    // MARK: - Body Editing State
-
     /// The item whose body is currently being edited, as last read from disk
     private(set) var editingBodyItem: Item?
+
     /// Kept separately because the project may get deselected or removed while there are unsaved changes
     private var editingProjectState: ProjectState?
-    /// The current body text being edited
+
     var editingBodyText: String = ""
-    /// The last saved body text (to detect unsaved changes)
     private(set) var savedBodyText: String = ""
+
     /// Whether saving would replace a body that was changed externally since the editing started
     private(set) var hasConflictingBodyChanges = false
-
-    var editingBodyItemID: String? {
-        self.editingBodyItem?.id
-    }
-
-    /// The current state of the edited item, or its last known state if its file was deleted externally
-    var currentEditingItem: Item? {
-        guard let editingBodyItem = self.editingBodyItem else { return nil }
-        return self.editingProjectState?.item(withID: editingBodyItem.id) ?? editingBodyItem
-    }
-
-    var hasUnsavedBodyChanges: Bool {
-        self.editingBodyItem != nil && self.editingBodyText != self.savedBodyText
-    }
-
-    // MARK: - Presentation State
 
     enum Sheet: String, Identifiable {
         case newItem
@@ -72,19 +51,9 @@ final class WindowState {
 
     var presentedSheet: Sheet?
 
-    /// Description of the last failed operation, shown in an alert
     var errorMessage: String?
 
-    func presentError(_ error: any Error) {
-        DZErrorLog(error)
-        self.errorMessage = error.localizedDescription
-    }
-
-    // MARK: - Filter State
-
     var filter = ItemFilter()
-
-    // MARK: - Global Search
 
     enum GlobalSearchScope: String, CaseIterable, Identifiable {
         case open
@@ -112,11 +81,9 @@ final class WindowState {
     var globalSearchResults: [GlobalSearchResult] = []
     var isGlobalSearching = false
 
-    /// Item to select after project change (for navigation from global search)
     private var pendingItemID: String?
 
     /// The project ID this window is currently watching (for ref-counted cleanup).
-    /// Marked nonisolated(unsafe) to allow cleanup in deinit.
     @ObservationIgnored private nonisolated(unsafe) var watchedProjectID: UUID?
 
     struct GlobalSearchResult: Identifiable {
@@ -124,8 +91,6 @@ final class WindowState {
         let project: Project
         let items: [Item]
     }
-
-    // MARK: - Initialization
 
     init(services: AppServices) {
         self.services = services
@@ -140,7 +105,21 @@ final class WindowState {
         }
     }
 
-    // MARK: - Computed Properties
+    // MARK: Accessors
+
+    var editingBodyItemID: String? {
+        self.editingBodyItem?.id
+    }
+
+    /// The current state of the edited item, or its last known state if its file was deleted externally
+    var currentEditingItem: Item? {
+        guard let editingBodyItem = self.editingBodyItem else { return nil }
+        return self.editingProjectState?.item(withID: editingBodyItem.id) ?? editingBodyItem
+    }
+
+    var hasUnsavedBodyChanges: Bool {
+        self.editingBodyItem != nil && self.editingBodyText != self.savedBodyText
+    }
 
     var selectedProject: Project? {
         guard let id = self.selectedProjectID else { return nil }
@@ -148,8 +127,8 @@ final class WindowState {
     }
 
     var currentProjectState: ProjectState? {
-        guard let project = self.selectedProject else { return nil }
-        return self.services.projectState.state(for: project)
+        // Created when the selection changes, as this is read while rendering
+        self.selectedProject.flatMap { self.services.projectState.states[$0.id] }
     }
 
     var selectedItem: Item? {
@@ -178,7 +157,12 @@ final class WindowState {
         self.services.allProjects
     }
 
-    // MARK: - Project Management
+    // MARK: Public
+
+    func presentError(_ error: any Error) {
+        DZErrorLog(error)
+        self.errorMessage = error.localizedDescription
+    }
 
     func selectProject(_ project: Project) {
         self.selectedProjectID = project.id
@@ -221,9 +205,6 @@ final class WindowState {
         self.pendingItemID = nil
     }
 
-    // MARK: - Body Editing
-
-    /// Start editing an item's body
     func startEditingBody(for item: Item) {
         self.editingBodyItem = item
         self.editingProjectState = self.currentProjectState
@@ -232,7 +213,6 @@ final class WindowState {
         self.hasConflictingBodyChanges = false
     }
 
-    /// Save the current body changes
     /// - Returns: `false` if there still are unsaved changes because writing the file failed
     @discardableResult
     func saveBodyChanges() -> Bool {
@@ -279,13 +259,11 @@ final class WindowState {
         }
     }
 
-    /// Discard body changes and revert to saved state
     func discardBodyChanges() {
         self.hasConflictingBodyChanges = false
         self.editingBodyText = self.savedBodyText
     }
 
-    /// Clear body editing state (when switching items after save/discard)
     func clearBodyEditing() {
         self.editingBodyItem = nil
         self.editingProjectState = nil
@@ -300,7 +278,6 @@ final class WindowState {
         // Categories belong to a project
         self.filter.category = nil
 
-        // Use pending item from global search navigation, or clear selection
         if let pending = self.pendingItemID {
             self.selectedItemID = pending
             self.pendingItemID = nil
@@ -308,13 +285,11 @@ final class WindowState {
             self.selectedItemID = nil
         }
 
-        // Stop watching previous project for this window
         if let oldID = self.watchedProjectID {
             self.services.projectState.stopWatching(projectID: oldID)
             self.watchedProjectID = nil
         }
 
-        // Start watching new project
         if let project = self.selectedProject {
             DZLog("Selected project: \(project.name) at \(project.path.path)")
             self.services.projectState.startWatching(project: project)
@@ -329,8 +304,6 @@ final class WindowState {
             DZLog("No project selected")
         }
     }
-
-    // MARK: - Global Search
 
     func performGlobalSearch() async {
         let query = self.globalSearchQuery.trimmingCharacters(in: .whitespaces)
@@ -349,9 +322,9 @@ final class WindowState {
                 let items: [Item]
                 switch self.globalSearchScope {
                 case .open:
-                    items = try await self.services.service.search(query: query, in: project, closed: false)
+                    items = try await self.services.service.search(query: query, in: project, isClosed: false)
                 case .closed:
-                    items = try await self.services.service.search(query: query, in: project, closed: true)
+                    items = try await self.services.service.search(query: query, in: project, isClosed: true)
                 case .template:
                     // CLI doesn't support template search, filter client-side
                     let allTemplates = try await self.services.service.listTemplates(in: project)
@@ -380,26 +353,22 @@ final class WindowState {
 
     func navigateToSearchResult(_ item: Item, in project: Project) {
         if self.selectedProjectID == project.id {
-            // Same project: directly select the item
             self.selectedItemID = item.id
         } else {
-            // Different project: use pending mechanism (onChange will consume it)
             self.pendingItemID = item.id
             self.selectedProjectID = project.id
         }
     }
 
-    // MARK: - Item Operations
-
-    func createItem(title: String, labels: [String], category: String?, asTemplate: Bool) async throws {
+    func createItem(title: String, labels: [String], category: String?, isTemplate: Bool) async throws {
         guard let projectState = self.currentProjectState else { return }
         let item = try await projectState.createItem(
             title: title,
             labels: labels,
             category: category,
-            asTemplate: asTemplate
+            isTemplate: isTemplate
         )
-        if asTemplate {
+        if isTemplate {
             self.filter.mode = .templates
         }
         self.selectedItemID = item.id

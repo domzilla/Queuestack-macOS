@@ -8,7 +8,6 @@
 
 import Foundation
 
-/// Constants for the queuestack CLI tool (`qs`)
 /// Structure mirrors the CLI command hierarchy
 nonisolated enum CLIConstants {
     /// Homebrew's locations on Apple silicon and Intel
@@ -18,33 +17,24 @@ nonisolated enum CLIConstants {
         self.binaryPaths.first { FileManager.default.fileExists(atPath: $0) } ?? self.binaryPaths[0]
     }
 
-    // MARK: - File Conventions
-
-    /// File and directory conventions defined by the CLI
     enum FileConventions {
-        /// Markdown file extension (without dot)
         static let markdownExtension = "md"
 
-        /// Markdown file extension (with dot)
         static let markdownExtensionWithDot = ".md"
 
-        /// Queuestack project configuration file name
         static let configFileName = ".queuestack"
 
         /// Global configuration, relative to the home directory
         static let globalConfigPath = ".config/queuestack/config"
 
-        /// Attachment directory suffix (appended to item stem)
         static let attachmentDirectorySuffix = ".attachments"
 
-        /// Default directory names for queuestack projects
         enum DefaultDirectories {
             static let stack = "queuestack"
             static let archive = ".archive"
             static let templates = ".templates"
         }
 
-        /// URL scheme prefixes for URL attachments
         enum URLScheme {
             static let http = "http://"
             static let https = "https://"
@@ -60,8 +50,6 @@ nonisolated enum CLIConstants {
         }
     }
 
-    // MARK: - Commands
-
     /// How `update`, `close`, `reopen` and `attachments` refer to an item
     enum ItemReference {
         static let id = "--id"
@@ -71,7 +59,6 @@ nonisolated enum CLIConstants {
     /// Everything after it is a value, even if it starts with a dash
     static let endOfOptions = "--"
 
-    /// `qs list` command
     enum List {
         static let command = "list"
 
@@ -88,7 +75,6 @@ nonisolated enum CLIConstants {
         }
     }
 
-    /// `qs search` command
     enum Search {
         static let command = "search"
 
@@ -99,14 +85,12 @@ nonisolated enum CLIConstants {
         }
 
         enum ExitCode {
-            /// Returned when no matches found
             static let noMatches: Int32 = 1
         }
 
         static let noMatchesMessage = "No items found"
     }
 
-    /// `qs new` command
     enum New {
         static let command = "new"
 
@@ -118,7 +102,6 @@ nonisolated enum CLIConstants {
         }
     }
 
-    /// `qs update` command
     enum Update {
         static let command = "update"
 
@@ -131,26 +114,21 @@ nonisolated enum CLIConstants {
         }
     }
 
-    /// `qs close` command
     enum Close {
         static let command = "close"
     }
 
-    /// `qs reopen` command
     enum Reopen {
         static let command = "reopen"
     }
 
-    /// `qs attachments` command
     enum Attachments {
         static let command = "attachments"
 
-        /// `qs attachments add` subcommand
         enum Add {
             static let subcommand = "add"
         }
 
-        /// `qs attachments remove` subcommand
         enum Remove {
             static let subcommand = "remove"
         }

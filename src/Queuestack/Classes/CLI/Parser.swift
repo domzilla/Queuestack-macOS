@@ -8,7 +8,6 @@
 
 import Foundation
 
-/// Parses YAML frontmatter and CLI output
 struct Parser {
     struct Error: LocalizedError {
         let message: String
@@ -24,8 +23,6 @@ struct Parser {
         }
     }
 
-    // MARK: - Frontmatter Parsing
-
     struct ParsedItem {
         let id: String
         let title: String
@@ -37,6 +34,8 @@ struct Parser {
         let frontmatter: String
         let body: String
     }
+
+    // MARK: Public
 
     /// Keeps the indentation of the first line, which is significant in Markdown
     static func trimmedBody(_ body: String) -> String {
@@ -53,7 +52,6 @@ struct Parser {
         return (String(content[range]), String(content[range.upperBound...]))
     }
 
-    /// Parse a markdown file with YAML frontmatter
     func parseMarkdownFile(content: String, filePath: URL) throws -> ParsedItem {
         guard let (rawFrontmatter, rawBody) = self.splitFrontmatter(from: content) else {
             throw Error.invalidFrontmatter(in: filePath)
@@ -110,7 +108,7 @@ struct Parser {
         return directories.first
     }
 
-    // MARK: - Simple YAML Parser
+    // MARK: Private
 
     private func parseYAML(_ yaml: String) -> [String: Any] {
         var result: [String: Any] = [:]
@@ -120,14 +118,12 @@ struct Parser {
         while let line = lines.popFirst() {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
 
-            // Array item (- value)
             if trimmed.hasPrefix("- "), let key = currentKey {
                 let value = self.unquote(String(trimmed.dropFirst(2)).trimmingCharacters(in: .whitespaces))
                 result[key] = (result[key] as? [String] ?? []) + [value]
                 continue
             }
 
-            // Key: value pair
             guard let colonIndex = trimmed.firstIndex(of: ":") else { continue }
             let key = String(trimmed[..<colonIndex]).trimmingCharacters(in: .whitespaces)
             let value = String(trimmed[trimmed.index(after: colonIndex)...]).trimmingCharacters(in: .whitespaces)
@@ -168,8 +164,6 @@ struct Parser {
         }
     }
 
-    // MARK: - Date Parsing
-
     private func parseDate(_ dateString: String) -> Date? {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -178,7 +172,6 @@ struct Parser {
             return date
         }
 
-        // Try without fractional seconds
         formatter.formatOptions = [.withInternetDateTime]
         return formatter.date(from: dateString)
     }

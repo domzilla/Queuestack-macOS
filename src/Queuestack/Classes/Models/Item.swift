@@ -20,6 +20,7 @@ struct Item: Identifiable, Hashable {
     var body: String
     let filePath: URL
     let isTemplate: Bool
+
     /// Raw frontmatter, needed to write the item back after its file was deleted externally
     var frontmatter = ""
 
@@ -28,12 +29,16 @@ struct Item: Identifiable, Hashable {
         case closed
     }
 
+    // MARK: Accessors
+
     /// Format: `{item-stem}.attachments/` as sibling to the item file
     var attachmentsDirectoryURL: URL {
         let stem = self.filePath.deletingPathExtension().lastPathComponent
         return self.filePath.deletingLastPathComponent()
             .appendingPathComponent(stem + CLIConstants.FileConventions.attachmentDirectorySuffix, isDirectory: true)
     }
+
+    // MARK: Public
 
     /// Attachments are either file names or URLs
     static func isURL(attachment: String) -> Bool {

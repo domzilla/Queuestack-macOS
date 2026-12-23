@@ -12,20 +12,10 @@ import SwiftUI
 struct ItemDetailView: View {
     @Environment(WindowState.self) private var windowState
 
-    @State private var showingEditSheet = false
-    @State private var showingUnsavedAlert = false
+    @State private var isShowingEditSheet = false
+    @State private var isShowingUnsavedAlert = false
     @State private var pendingItemID: String?
     @State private var isProcessing = false
-
-    /// The item to display - either the editing item or selected item
-    private var displayedItem: Item? {
-        // If we're editing an item and there are unsaved changes, show that item, even if its file is gone
-        if self.windowState.hasUnsavedBodyChanges {
-            return self.windowState.currentEditingItem
-        }
-        // Otherwise show the selected item
-        return self.windowState.selectedItem
-    }
 
     var body: some View {
         SwiftUI.Group {
@@ -41,7 +31,7 @@ struct ItemDetailView: View {
         .onChange(of: self.windowState.selectedItem) { _, _ in
             self.windowState.handleSelectedItemChange()
         }
-        .unsavedChangesAlert(isPresented: self.$showingUnsavedAlert) { action in
+        .unsavedChangesAlert(isPresented: self.$isShowingUnsavedAlert) { action in
             switch action {
             case .save:
                 if self.windowState.saveBodyChanges() {
@@ -58,21 +48,27 @@ struct ItemDetailView: View {
         }
     }
 
+    // MARK: Private
+
+    private var displayedItem: Item? {
+        // If we're editing an item and there are unsaved changes, show that item, even if its file is gone
+        if self.windowState.hasUnsavedBodyChanges {
+            return self.windowState.currentEditingItem
+        }
+        return self.windowState.selectedItem
+    }
+
     private func handleSelectionChange(from _: String?, to newID: String?) {
-        // If selecting the same item we're already editing, do nothing
         if newID == self.windowState.editingBodyItemID {
             return
         }
 
-        // If there are unsaved changes and we're switching to a different item
         if self.windowState.hasUnsavedBodyChanges {
             self.pendingItemID = newID
-            self.showingUnsavedAlert = true
+            self.isShowingUnsavedAlert = true
         } else if let newID, let item = self.windowState.currentProjectState?.item(withID: newID) {
-            // No unsaved changes, just start editing the new item
             self.windowState.startEditingBody(for: item)
         } else {
-            // Selection cleared
             self.windowState.clearBodyEditing()
         }
     }
@@ -90,24 +86,20 @@ struct ItemDetailView: View {
     }
 
     private func revertSelection() {
-        // Revert selection back to the item we were editing
         self.windowState.selectedItemID = self.windowState.editingBodyItemID
         self.pendingItemID = nil
     }
 
     private func detailContent(_ item: Item) -> some View {
         VStack(spacing: 0) {
-            // Fixed header
             self.headerSection(item)
 
             Divider()
 
-            // Resizable split between body and attachments
             VSplitView {
                 ItemBody()
                     .padding()
 
-                // Attachments section
                 VStack(spacing: 0) {
                     Divider()
 
@@ -117,14 +109,13 @@ struct ItemDetailView: View {
                 .frame(minHeight: 80)
             }
         }
-        .sheet(isPresented: self.$showingEditSheet) {
+        .sheet(isPresented: self.$isShowingEditSheet) {
             EditItemSheet(item: item)
         }
     }
 
     private func headerSection(_ item: Item) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            // Title row with Close button
             HStack(alignment: .top) {
                 Text(item.title)
                     .font(.title2)
@@ -137,7 +128,6 @@ struct ItemDetailView: View {
                 self.actionButton(item)
             }
 
-            // Id and Created at row
             HStack {
                 HStack(spacing: 4) {
                     Text(String(localized: "ID:", comment: "Item ID label"))
@@ -175,7 +165,6 @@ struct ItemDetailView: View {
                 .font(.caption)
             }
 
-            // Author row
             HStack(spacing: 4) {
                 Text(String(localized: "Author:", comment: "Author label"))
                     .foregroundStyle(.secondary)

@@ -9,13 +9,8 @@
 import DZFoundation
 import Foundation
 
-/// Actor-based CLI execution wrapper
 actor CLIRunner {
     private let binaryPath: String
-
-    init(binaryPath: String) {
-        self.binaryPath = binaryPath
-    }
 
     struct Result {
         let stdout: String
@@ -57,6 +52,12 @@ actor CLIRunner {
             self.message
         }
     }
+
+    init(binaryPath: String) {
+        self.binaryPath = binaryPath
+    }
+
+    // MARK: Public
 
     func run(
         arguments: [String],
@@ -112,6 +113,8 @@ actor CLIRunner {
 
         return result
     }
+
+    // MARK: Private
 
     private static func readToEnd(of pipe: Pipe) async -> String {
         await withCheckedContinuation { continuation in

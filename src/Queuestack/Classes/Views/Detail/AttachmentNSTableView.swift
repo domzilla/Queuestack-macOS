@@ -10,7 +10,6 @@ import AppKit
 import Carbon.HIToolbox
 import Quartz
 
-/// Custom NSTableView that handles keyboard events and Quick Look panel control.
 final class AttachmentNSTableView: NSTableView {
     weak var coordinator: AttachmentTableView.Coordinator?
 
@@ -27,8 +26,6 @@ final class AttachmentNSTableView: NSTableView {
             super.keyDown(with: event)
         }
     }
-
-    // MARK: - Quick Look Panel Control
 
     override nonisolated func acceptsPreviewPanelControl(_: QLPreviewPanel!) -> Bool {
         true
