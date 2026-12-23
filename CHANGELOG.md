@@ -10,8 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Accessibility labels and identifiers for the sidebar, item list, item detail, attachment and sheet controls, so VoiceOver announces them correctly.
 - Added window tabs, which open with File > New Tab (⌘T) or the plus button in the tab bar.
-- Items that only exist on the git remote now appear in the lists and in global search. They are marked with a cloud and read-only until you pull them.
-- Open items that were closed on the git remote are now marked.
+- Added items that only exist on the git remote to the lists and to global search, marked with a cloud and read-only until you pull them.
+- Added a mark for open items that were closed on the git remote.
 - Added View > Refresh (⌘R) and a toolbar button, which reload the local and remote items of the project.
 
 ### Changed

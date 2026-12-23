@@ -156,15 +156,15 @@ final class WindowState {
     var filteredItems: [Item] {
         guard let projectState = self.currentProjectState else { return [] }
 
-        let remoteItems = projectState.remoteItems
-        let items: [Item] = switch self.filter.mode {
+        let localItems = switch self.filter.mode {
         case .open:
-            projectState.openItems + remoteItems.filter { !$0.isTemplate && $0.status == .open }
+            projectState.openItems
         case .closed:
-            projectState.closedItems + remoteItems.filter { !$0.isTemplate && $0.status == .closed }
+            projectState.closedItems
         case .templates:
-            projectState.templateItems + remoteItems.filter(\.isTemplate)
+            projectState.templateItems
         }
+        let items = localItems + projectState.remoteItems.filter { $0.mode == self.filter.mode }
 
         return items.filter { self.filter.matches($0) }.sorted { $0.id < $1.id }
     }
@@ -344,7 +344,8 @@ final class WindowState {
 
     func performGlobalSearch() async {
         let query = self.globalSearchQuery.trimmingCharacters(in: .whitespaces)
-        DZLog("performGlobalSearch called with query: '\(query)' scope: \(self.globalSearchScope)")
+        let scope = self.globalSearchScope
+        DZLog("performGlobalSearch called with query: '\(query)' scope: \(scope)")
         guard !query.isEmpty else {
             self.globalSearchResults = []
             self.isGlobalSearching = false
@@ -356,19 +357,19 @@ final class WindowState {
 
         for project in self.allProjects {
             do {
-                async let remoteResults = self.searchRemoteItems(query: query, in: project)
-                let localItems = switch self.globalSearchScope {
-                case .open:
-                    try await self.services.service.search(query: query, in: project, isClosed: false)
-                case .closed:
-                    try await self.services.service.search(query: query, in: project, isClosed: true)
-                case .template:
-                    try await self.templates(self.services.service.listTemplates(in: project), matching: query)
+                let service = self.services.service
+                async let remoteResults = service.search(query: query, scope: scope, isRemote: true, in: project)
+                var items = try await service.search(query: query, scope: scope, isRemote: false, in: project)
+                do {
+                    let remoteItems = try await remoteResults
+                    // Not when selecting a result, as newer versions may have been loaded by then
+                    self.services.projectState.states[project.id]?.addRemoteItems(remoteItems)
+                    items += remoteItems
+                } catch {
+                    // The local results are shown nevertheless
+                    DZErrorLog(error)
                 }
-                let remoteItems = await remoteResults
-                // Not when selecting a result, as newer versions may have been loaded by then
-                self.services.projectState.states[project.id]?.addRemoteItems(remoteItems)
-                let items = (localItems + remoteItems).sorted { $0.id < $1.id }
+                items.sort { $0.id < $1.id }
 
                 DZLog("Search in \(project.name): found \(items.count) items")
                 if !items.isEmpty {
@@ -446,32 +447,6 @@ final class WindowState {
         }
         if self.selectedItemID == item.id {
             self.clearItemSelection()
-        }
-    }
-
-    // MARK: Private
-
-    /// The local results are shown even if this fails
-    private func searchRemoteItems(query: String, in project: Project) async -> [Item] {
-        do {
-            return switch self.globalSearchScope {
-            case .open:
-                try await self.services.service.searchRemote(query: query, in: project, isClosed: false)
-            case .closed:
-                try await self.services.service.searchRemote(query: query, in: project, isClosed: true)
-            case .template:
-                try await self.templates(self.services.service.listRemoteTemplates(in: project), matching: query)
-            }
-        } catch {
-            DZErrorLog(error)
-            return []
-        }
-    }
-
-    /// The CLI can't search templates
-    private func templates(_ templates: [Item], matching query: String) -> [Item] {
-        templates.filter {
-            $0.title.localizedCaseInsensitiveContains(query) || $0.body.localizedCaseInsensitiveContains(query)
         }
     }
 }

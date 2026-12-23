@@ -10,6 +10,11 @@ import AppKit
 
 final class AppDelegate: NSObject {
     let services = AppServices()
+
+    /// More often than it fetches (`ProjectState.fetchInterval`), as windows can be shown or hidden at any time.
+    /// A fetch can start this much later than it's due.
+    private static let fetchCheckInterval: Duration = .seconds(5)
+    private static let fetchCheckTolerance: Duration = .seconds(1)
 }
 
 // MARK: NSApplicationDelegate
@@ -17,16 +22,19 @@ final class AppDelegate: NSObject {
 extension AppDelegate: NSApplicationDelegate {
     func applicationDidFinishLaunching(_: Notification) {
         Task {
-            // Checks more often than it fetches, as windows can be shown or hidden at any time
             while !Task.isCancelled {
                 self.services.fetchRemoteItems()
-                try? await Task.sleep(for: .seconds(5), tolerance: .seconds(1))
+                try? await Task.sleep(for: Self.fetchCheckInterval, tolerance: Self.fetchCheckTolerance)
             }
         }
     }
 
     func applicationDidBecomeActive(_: Notification) {
         self.services.fetchRemoteItems()
+    }
+
+    func applicationWillTerminate(_: Notification) {
+        self.services.cancelFetches()
     }
 
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {

@@ -181,26 +181,27 @@ struct ItemDetailView: View {
 
     @ViewBuilder
     private func remoteNote(_ item: Item) -> some View {
-        if item.isRemote {
-            SwiftUI.Label(
-                String(
-                    localized: "This item is only on the git remote. Pull it to make changes.",
-                    comment: "Note in the detail view of an item that can't be changed"
-                ),
-                systemImage: "cloud"
+        if let status = self.windowState.currentProjectState?.remoteStatus(of: item) {
+            SwiftUI.Label(self.remoteNoteText(status), systemImage: status.imageName)
+                .font(.callout)
+                .accessibilityIdentifier(
+                    status == .remoteOnly ? "ItemDetailView.remoteLabel" : "ItemDetailView.closedOnRemoteLabel"
+                )
+        }
+    }
+
+    private func remoteNoteText(_ status: RemoteStatus) -> String {
+        switch status {
+        case .remoteOnly:
+            String(
+                localized: "This item is only on the git remote. Pull it to make changes.",
+                comment: "Note in the detail view of an item that can't be changed"
             )
-            .font(.callout)
-            .accessibilityIdentifier("ItemDetailView.remoteLabel")
-        } else if self.windowState.currentProjectState?.isClosedOnRemote(item) == true {
-            SwiftUI.Label(
-                String(
-                    localized: "This item was closed on the git remote.",
-                    comment: "Note in the detail view of an item that is still open locally"
-                ),
-                systemImage: "archivebox"
+        case .closedOnRemote:
+            String(
+                localized: "This item was closed on the git remote.",
+                comment: "Note in the detail view of an item that is still open locally"
             )
-            .font(.callout)
-            .accessibilityIdentifier("ItemDetailView.closedOnRemoteLabel")
         }
     }
 

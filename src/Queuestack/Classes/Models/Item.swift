@@ -8,7 +8,7 @@
 
 import Foundation
 
-struct Item: Identifiable, Hashable {
+nonisolated struct Item: Identifiable, Hashable {
     let id: String
     var title: String
     var author: String
@@ -33,6 +33,18 @@ struct Item: Identifiable, Hashable {
     }
 
     // MARK: Accessors
+
+    /// Templates have the status `open`, but aren't open items
+    var mode: ItemFilter.FilterMode {
+        switch self.status {
+        case _ where self.isTemplate:
+            .templates
+        case .open:
+            .open
+        case .closed:
+            .closed
+        }
+    }
 
     /// Format: `{item-stem}.attachments/` as sibling to the item file
     var attachmentsDirectoryURL: URL {

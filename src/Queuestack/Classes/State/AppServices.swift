@@ -38,4 +38,10 @@ final class AppServices {
             Task { await projectState.fetchRemoteItemsIfNeeded() }
         }
     }
+
+    func cancelFetches() {
+        for projectState in self.projectState.states.values {
+            projectState.cancelFetch()
+        }
+    }
 }

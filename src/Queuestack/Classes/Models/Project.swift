@@ -8,7 +8,7 @@
 
 import Foundation
 
-struct Project: Identifiable, Hashable, Codable {
+nonisolated struct Project: Identifiable, Hashable, Codable {
     let id: UUID
     var name: String
     var path: URL
@@ -52,11 +52,16 @@ struct Project: Identifiable, Hashable, Codable {
 
     // MARK: Public
 
-    /// The CLI copies remote items to `<git directory>/queuestack/remote/<commit>/<stack>/`
-    /// - Returns: The project with this copy as its stack, or `nil` if the file isn't in one
+    /// - Returns: The project with the CLI's copy of the remote stack as its stack, or `nil` if the file isn't in one
     func mirror(containing file: URL) -> Project? {
-        let pattern = #/(.+/queuestack/remote/[0-9a-f]{40,})/([^/]+)/.+/#
-        guard let match = file.path.wholeMatch(of: pattern) else { return nil }
+        // Commits have at least 40 digits (SHA-1). A category can be called `remote` too.
+        let mirrorsPath = CLIConstants.FileConventions.remoteMirrorsPath
+        guard
+            let pattern = try? Regex(
+                "(.+/\(mirrorsPath)/[0-9a-f]{40,})/([^/]+)/.+",
+                as: (Substring, Substring, Substring).self
+            ),
+            let match = file.path.wholeMatch(of: pattern) else { return nil }
 
         var mirror = self
         mirror.path = URL(filePath: String(match.1))

@@ -94,16 +94,24 @@ actor CLIRunner {
 
         DZLog("Running: qs \(arguments.joined(separator: " "))")
 
+        try Task.checkCancellation()
         try process.run()
 
-        // Read while the process is running: it blocks once a pipe's buffer (64 KB) is full
-        async let stdoutText = Self.readToEnd(of: stdoutPipe)
-        async let stderrText = Self.readToEnd(of: stderrPipe)
-        let (stdout, stderr) = await (stdoutText, stderrText)
-        // Has to wait even if the task was cancelled: a running process has no termination status
-        await withCheckedContinuation { continuation in
-            exit.notify(queue: .global()) { continuation.resume() }
+        let (stdout, stderr) = await withTaskCancellationHandler {
+            // Read while the process is running: it blocks once a pipe's buffer (64 KB) is full
+            async let stdoutText = Self.readToEnd(of: stdoutPipe)
+            async let stderrText = Self.readToEnd(of: stderrPipe)
+            let texts = await (stdoutText, stderrText)
+            // Has to wait even if the task was cancelled: a running process has no termination status
+            await withCheckedContinuation { continuation in
+                exit.notify(queue: .global()) { continuation.resume() }
+            }
+            return texts
+        } onCancel: {
+            // A running fetch ends along with the CLI, including its git and ssh
+            process.terminate()
         }
+        try Task.checkCancellation()
 
         let result = Result(
             stdout: stdout.trimmingCharacters(in: .whitespacesAndNewlines),

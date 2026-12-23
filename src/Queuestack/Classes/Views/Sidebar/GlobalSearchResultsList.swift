@@ -112,7 +112,7 @@ struct GlobalSearchResultsList: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                 if item.isRemote {
-                    RemoteBadge()
+                    RemoteBadge(status: .remoteOnly)
                 }
             }
         }

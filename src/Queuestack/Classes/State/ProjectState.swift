@@ -26,7 +26,6 @@ final class ProjectState {
 
     private(set) var error: (any Error)?
 
-    /// Whether the local items were loaded at least once
     private(set) var hasLoaded = false
 
     /// Whether a refresh requested by the user is running, as opposed to one in the background
@@ -74,9 +73,11 @@ final class ProjectState {
         (self.allItems + self.remoteItems).first { $0.id == id }
     }
 
-    /// Whether a local item is still open, but was closed on the git remote
-    func isClosedOnRemote(_ item: Item) -> Bool {
-        !item.isRemote && item.status == .open && self.closedOnRemoteIDs.contains(item.id)
+    func remoteStatus(of item: Item) -> RemoteStatus? {
+        if item.isRemote {
+            return .remoteOnly
+        }
+        return item.status == .open && self.closedOnRemoteIDs.contains(item.id) ? .closedOnRemote : nil
     }
 
     func loadItems() async {
@@ -121,6 +122,11 @@ final class ProjectState {
         } catch {
             DZErrorLog(error)
         }
+    }
+
+    /// Has to be called before the app quits, as the CLI would go on until its timeout
+    func cancelFetch() {
+        self.runningFetch?.cancel()
     }
 
     /// Adds search results, which can be newer than the last loaded items if something else fetched them
@@ -217,9 +223,9 @@ final class ProjectState {
             self.cliCategories = await (try? categories) ?? []
 
             let items = try await self.service.loadAllItems(in: self.project)
-            self.templateItems = items.filter(\.isTemplate)
-            self.openItems = items.filter { !$0.isTemplate && $0.status == .open }
-            self.closedItems = items.filter { !$0.isTemplate && $0.status == .closed }
+            self.openItems = items.filter { $0.mode == .open }
+            self.closedItems = items.filter { $0.mode == .closed }
+            self.templateItems = items.filter { $0.mode == .templates }
             self.setRemoteItems(self.remoteItems, closedOnRemoteIDs: self.closedOnRemoteIDs)
             self.updateLabelsAndCategories()
             self.hasLoaded = true
@@ -266,13 +272,14 @@ final class ProjectState {
     private func store(_ item: Item) {
         self.removeItem { $0.id == item.id }
 
-        if item.isTemplate {
-            self.templateItems.append(item)
-        } else if item.status == .closed {
+        switch item.mode {
+        case .open:
+            self.openItems.append(item)
+        case .closed:
             self.closedItems.append(item)
             self.closedOnRemoteIDs.remove(item.id)
-        } else {
-            self.openItems.append(item)
+        case .templates:
+            self.templateItems.append(item)
         }
         self.remoteItems.removeAll { $0.id == item.id }
     }

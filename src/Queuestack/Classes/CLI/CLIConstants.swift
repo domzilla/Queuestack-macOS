@@ -35,6 +35,10 @@ nonisolated enum CLIConstants {
 
         static let attachmentDirectorySuffix = ".attachments"
 
+        /// Copies of remote items, inside of the git directory: `<mirrors>/<commit>/<stack>/`. The CLI calls it
+        /// `MIRROR_DIR`.
+        static let remoteMirrorsPath = "queuestack/remote"
+
         enum DefaultDirectories {
             static let stack = "queuestack"
             static let archive = ".archive"

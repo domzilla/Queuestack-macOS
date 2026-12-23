@@ -8,7 +8,7 @@
 
 import Foundation
 
-struct Parser {
+nonisolated struct Parser {
     struct Error: LocalizedError {
         let message: String
         var errorDescription: String? {
