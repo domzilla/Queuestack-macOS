@@ -33,8 +33,6 @@ struct ContentView: View {
 private struct WindowContent: View {
     @Bindable var windowState: WindowState
 
-    @State private var showingNewItemSheet = false
-    @State private var showingNewTemplateSheet = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     /// Combined ID for search task - triggers re-search when query or scope changes
@@ -70,7 +68,7 @@ private struct WindowContent: View {
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 Button {
-                    self.showingNewItemSheet = true
+                    self.windowState.presentedSheet = .newItem
                 } label: {
                     Image(systemName: "plus")
                 }
@@ -85,17 +83,38 @@ private struct WindowContent: View {
                 .accessibilityIdentifier("WindowContent.newItemButton")
             }
         }
-        .sheet(isPresented: self.$showingNewItemSheet) {
-            NewItemSheet(isTemplate: false)
+        .sheet(item: self.$windowState.presentedSheet) { sheet in
+            NewItemSheet(isTemplate: sheet == .newTemplate)
         }
-        .sheet(isPresented: self.$showingNewTemplateSheet) {
-            NewItemSheet(isTemplate: true)
+        .alert(
+            String(localized: "Something Went Wrong", comment: "Title of the alert for a failed operation"),
+            isPresented: Binding(
+                get: { self.windowState.errorMessage != nil },
+                set: { if !$0 { self.windowState.errorMessage = nil } }
+            )
+        ) {
+            Button(String(localized: "OK", comment: "OK button"), role: .cancel) {}
+                .accessibilityIdentifier("WindowContent.errorOKButton")
+        } message: {
+            Text(self.windowState.errorMessage ?? "")
         }
-        .onReceive(NotificationCenter.default.publisher(for: .createNewItem)) { _ in
-            self.showingNewItemSheet = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .createNewTemplate)) { _ in
-            self.showingNewTemplateSheet = true
+        .dismissalConfirmationDialog(
+            String(localized: "Unsaved Changes", comment: "Unsaved changes alert title"),
+            shouldPresent: self.windowState.hasUnsavedBodyChanges
+        ) {
+            Button(String(localized: "Save", comment: "Save button")) {
+                self.windowState.saveBodyChanges()
+            }
+            .accessibilityIdentifier("WindowContent.saveBeforeClosingButton")
+            Button(String(localized: "Discard", comment: "Discard button"), role: .destructive) {
+                self.windowState.discardBodyChanges()
+            }
+            .accessibilityIdentifier("WindowContent.discardBeforeClosingButton")
+        } message: {
+            Text(String(
+                localized: "Do you want to save your changes?",
+                comment: "Unsaved changes alert message"
+            ))
         }
     }
 }

@@ -33,8 +33,11 @@ struct ItemListView: View {
 
     @ViewBuilder
     private func itemListContent(_ projectState: ProjectState) -> some View {
-        if projectState.isLoading {
+        // Reloading keeps the items on screen, and with them any sheet presented by the table
+        if projectState.isLoading, projectState.allItems.isEmpty {
             self.loadingView
+        } else if let error = projectState.error, projectState.allItems.isEmpty {
+            self.errorView(error)
         } else if self.windowState.filteredItems.isEmpty {
             self.emptyStateView
         } else {
@@ -54,6 +57,18 @@ struct ItemListView: View {
                 .accessibilityIdentifier("ItemListView.loadingLabel")
             Spacer()
         }
+    }
+
+    private func errorView(_ error: any Error) -> some View {
+        ContentUnavailableView {
+            SwiftUI.Label(
+                String(localized: "Couldn’t Load Items", comment: "Title shown when a project can't be loaded"),
+                systemImage: "exclamationmark.triangle"
+            )
+        } description: {
+            Text(error.localizedDescription)
+        }
+        .accessibilityIdentifier("ItemListView.errorView")
     }
 
     private var emptyStateView: some View {

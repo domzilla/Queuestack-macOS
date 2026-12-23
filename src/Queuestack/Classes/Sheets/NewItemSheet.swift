@@ -56,7 +56,11 @@ struct NewItemSheet: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                self.labelsContent
+                LabelPicker(
+                    labels: self.windowState.currentProjectState?.labels ?? [],
+                    selectedLabels: self.$selectedLabels,
+                    newLabelText: self.$newLabelText
+                )
             }
 
             // Category section (only for non-templates)
@@ -66,7 +70,11 @@ struct NewItemSheet: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
-                    self.categoryContent
+                    CategoryPicker(
+                        categories: self.windowState.currentProjectState?.categories ?? [],
+                        selectedCategory: self.$selectedCategory,
+                        newCategoryText: self.$newCategoryText
+                    )
                 }
             }
 
@@ -120,82 +128,6 @@ struct NewItemSheet: View {
         return String(localized: "New Item", comment: "New item sheet title")
     }
 
-    @ViewBuilder
-    private var labelsContent: some View {
-        let existingLabels = self.windowState.currentProjectState?.labels ?? []
-
-        if existingLabels.isEmpty, self.newLabelText.isEmpty {
-            Text(String(localized: "No labels yet", comment: "No labels placeholder"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("NewItemSheet.noLabelsLabel")
-        } else {
-            FlowLayout(spacing: 4) {
-                ForEach(existingLabels) { label in
-                    LabelToggleButton(
-                        label: label.name,
-                        isSelected: self.selectedLabels.contains(label.name)
-                    ) {
-                        self.toggleLabel(label.name)
-                    }
-                }
-            }
-        }
-
-        HStack {
-            TextField(
-                String(localized: "New label...", comment: "New label placeholder"),
-                text: self.$newLabelText
-            )
-            .textFieldStyle(.roundedBorder)
-            .accessibilityLabel(Text(
-                "New label",
-                tableName: "Accessibility",
-                bundle: .main,
-                comment: "Accessibility label for the field that names a new label"
-            ))
-            .accessibilityIdentifier("NewItemSheet.newLabelField")
-
-            Button(String(localized: "Add", comment: "Add label button")) {
-                self.addNewLabel()
-            }
-            .disabled(self.newLabelText.trimmingCharacters(in: .whitespaces).isEmpty)
-            .accessibilityLabel(Text(
-                "Add label",
-                tableName: "Accessibility",
-                bundle: .main,
-                comment: "Accessibility label for the button that adds the typed label"
-            ))
-            .accessibilityIdentifier("NewItemSheet.addLabelButton")
-        }
-    }
-
-    private func toggleLabel(_ label: String) {
-        if self.selectedLabels.contains(label) {
-            self.selectedLabels.remove(label)
-        } else {
-            self.selectedLabels.insert(label)
-        }
-    }
-
-    @ViewBuilder
-    private var categoryContent: some View {
-        let existingCategories = (self.windowState.currentProjectState?.categories ?? []).map(\.name)
-
-        CategoryPicker(
-            categories: existingCategories,
-            selectedCategory: self.$selectedCategory,
-            newCategoryText: self.$newCategoryText
-        )
-    }
-
-    private func addNewLabel() {
-        let label = self.newLabelText.trimmingCharacters(in: .whitespaces)
-        guard !label.isEmpty else { return }
-        self.selectedLabels.insert(label)
-        self.newLabelText = ""
-    }
-
     private func createItem() {
         let itemTitle = self.title.trimmingCharacters(in: .whitespaces)
         guard !itemTitle.isEmpty else { return }
@@ -205,20 +137,15 @@ struct NewItemSheet: View {
 
         Task {
             do {
-                if self.isTemplate {
-                    _ = try await self.windowState.createTemplate(
-                        title: itemTitle,
-                        labels: Array(self.selectedLabels)
-                    )
-                } else {
-                    let trimmedNew = self.newCategoryText.trimmingCharacters(in: .whitespaces)
-                    let category = self.selectedCategory ?? (trimmedNew.isEmpty ? nil : trimmedNew)
-                    _ = try await self.windowState.createItem(
-                        title: itemTitle,
-                        labels: Array(self.selectedLabels),
-                        category: category
-                    )
-                }
+                try await self.windowState.createItem(
+                    title: itemTitle,
+                    labels: LabelPicker.labels(byAdding: self.newLabelText, to: self.selectedLabels).sorted(),
+                    category: CategoryPicker.category(
+                        selected: self.selectedCategory,
+                        newCategoryText: self.newCategoryText
+                    ),
+                    asTemplate: self.isTemplate
+                )
                 self.dismiss()
             } catch {
                 self.errorMessage = error.localizedDescription

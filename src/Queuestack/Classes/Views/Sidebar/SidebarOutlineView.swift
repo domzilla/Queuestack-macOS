@@ -18,8 +18,7 @@ struct SidebarOutlineView: NSViewRepresentable {
 
     @Bindable var projects: ProjectManager
     @Binding var selectedProjectID: UUID?
-    let onAddProject: (UUID?) -> Void
-    let onAddGroup: (UUID?) -> Void
+    let expansion: SidebarExpansion
     let onProjectAddError: (Error) -> Void
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -102,8 +101,6 @@ struct SidebarOutlineView: NSViewRepresentable {
 
         context.coordinator.projects = self.projects
         context.coordinator.selectedProjectID = self.selectedProjectID
-        context.coordinator.onAddProject = self.onAddProject
-        context.coordinator.onAddGroup = self.onAddGroup
         context.coordinator.onProjectAddError = self.onProjectAddError
 
         // End any active editing before reloading to ensure changes are committed
@@ -120,11 +117,17 @@ struct SidebarOutlineView: NSViewRepresentable {
             projects: self.projects,
             selectedProjectID: self.selectedProjectID,
             onSelectionChanged: { id in self.selectedProjectID = id },
-            onAddProject: self.onAddProject,
-            onAddGroup: self.onAddGroup,
+            expansion: self.expansion,
             onProjectAddError: self.onProjectAddError
         )
     }
+}
+
+/// Per-window expansion state of the groups
+final class SidebarExpansion {
+    var expandedGroupIDs: Set<UUID> = []
+    /// Groups that have been seen, for detecting new ones. `nil` until loaded.
+    var knownGroupIDs: Set<UUID>?
 }
 
 // MARK: - Coordinator
@@ -136,32 +139,25 @@ extension SidebarOutlineView {
         var projects: ProjectManager
         var selectedProjectID: UUID?
         var onSelectionChanged: (UUID?) -> Void
-        var onAddProject: (UUID?) -> Void
-        var onAddGroup: (UUID?) -> Void
         var onProjectAddError: (Error) -> Void
         weak var outlineView: NSOutlineView?
 
         private var isUpdatingSelection = false
         private var clickedNode: SidebarNode?
 
-        /// Per-window expansion state (not shared across windows)
-        private var expandedGroupIDs: Set<UUID> = []
-        /// Tracks which groups have been seen (for detecting new groups)
-        private var knownGroupIDs: Set<UUID> = []
+        private let expansion: SidebarExpansion
 
         init(
             projects: ProjectManager,
             selectedProjectID: UUID?,
             onSelectionChanged: @escaping (UUID?) -> Void,
-            onAddProject: @escaping (UUID?) -> Void,
-            onAddGroup: @escaping (UUID?) -> Void,
+            expansion: SidebarExpansion,
             onProjectAddError: @escaping (Error) -> Void
         ) {
             self.projects = projects
             self.selectedProjectID = selectedProjectID
             self.onSelectionChanged = onSelectionChanged
-            self.onAddProject = onAddProject
-            self.onAddGroup = onAddGroup
+            self.expansion = expansion
             self.onProjectAddError = onProjectAddError
         }
 
@@ -260,22 +256,24 @@ extension SidebarOutlineView {
         }
 
         func outlineViewSelectionDidChange(_ notification: Notification) {
-            guard !self.isUpdatingSelection else { return }
-            guard let outlineView = notification.object as? NSOutlineView else { return }
+            guard !self.isUpdatingSelection, let outlineView = notification.object as? NSOutlineView else { return }
 
             let selectedRow = outlineView.selectedRow
             if selectedRow >= 0, let node = outlineView.item(atRow: selectedRow) as? SidebarNode {
                 self.onSelectionChanged(node.project?.id)
-            } else {
+            } else if self.row(ofProjectWithID: self.selectedProjectID) != nil {
+                // Otherwise its group was collapsed, which shouldn't close the project
                 self.onSelectionChanged(nil)
             }
         }
 
         func outlineViewItemDidExpand(_ notification: Notification) {
+            self.syncSelection()
+
             guard
                 let node = notification.userInfo?["NSObject"] as? SidebarNode,
                 let group = node.group else { return }
-            self.expandedGroupIDs.insert(group.id)
+            self.expansion.expandedGroupIDs.insert(group.id)
             self.persistExpansionState()
         }
 
@@ -283,7 +281,7 @@ extension SidebarOutlineView {
             guard
                 let node = notification.userInfo?["NSObject"] as? SidebarNode,
                 let group = node.group else { return }
-            self.expandedGroupIDs.remove(group.id)
+            self.expansion.expandedGroupIDs.remove(group.id)
             self.persistExpansionState()
         }
 
@@ -442,9 +440,6 @@ extension SidebarOutlineView {
             guard let node = self.clickedNode else { return }
             Task { @MainActor in
                 self.projects.removeNode(id: node.id)
-                if node.project?.id == self.selectedProjectID {
-                    self.onSelectionChanged(nil)
-                }
             }
         }
 
@@ -472,19 +467,19 @@ extension SidebarOutlineView {
             self.projects.renameNode(id: nodeID, to: newName)
         }
 
-        // MARK: - Helpers
-
         // MARK: - Expansion State
 
         /// Load persisted expansion state from UserDefaults (called once from makeNSView)
         func initializeExpansionState() {
+            guard self.expansion.knownGroupIDs == nil else { return }
+
             if let strings = UserDefaults.standard.stringArray(forKey: Keys.expandedGroupIDs) {
-                self.expandedGroupIDs = Set(strings.compactMap { UUID(uuidString: $0) })
+                self.expansion.expandedGroupIDs = Set(strings.compactMap { UUID(uuidString: $0) })
             } else {
                 // First launch: default all groups to expanded
-                self.expandedGroupIDs = self.collectGroupIDs(from: self.projects.sidebarTree)
+                self.expansion.expandedGroupIDs = self.collectGroupIDs(from: self.projects.sidebarTree)
             }
-            self.knownGroupIDs = self.collectGroupIDs(from: self.projects.sidebarTree)
+            self.expansion.knownGroupIDs = self.collectGroupIDs(from: self.projects.sidebarTree)
         }
 
         func restoreExpansionState() {
@@ -492,12 +487,12 @@ extension SidebarOutlineView {
 
             // Detect new groups and default them to expanded
             let currentGroupIDs = self.collectGroupIDs(from: self.projects.sidebarTree)
-            let newGroupIDs = currentGroupIDs.subtracting(self.knownGroupIDs)
-            self.expandedGroupIDs.formUnion(newGroupIDs)
-            self.knownGroupIDs = currentGroupIDs
+            let newGroupIDs = currentGroupIDs.subtracting(self.expansion.knownGroupIDs ?? [])
+            self.expansion.expandedGroupIDs.formUnion(newGroupIDs)
+            self.expansion.knownGroupIDs = currentGroupIDs
 
             // Clean up deleted groups
-            self.expandedGroupIDs.formIntersection(currentGroupIDs)
+            self.expansion.expandedGroupIDs.formIntersection(currentGroupIDs)
 
             self.restoreExpansion(for: self.projects.sidebarTree, in: outlineView)
         }
@@ -505,7 +500,7 @@ extension SidebarOutlineView {
         private func restoreExpansion(for nodes: [SidebarNode], in outlineView: NSOutlineView) {
             for node in nodes {
                 if case let .group(group) = node {
-                    if self.expandedGroupIDs.contains(group.id) {
+                    if self.expansion.expandedGroupIDs.contains(group.id) {
                         outlineView.expandItem(node)
                     } else {
                         outlineView.collapseItem(node)
@@ -527,7 +522,7 @@ extension SidebarOutlineView {
         }
 
         private func persistExpansionState() {
-            let strings = self.expandedGroupIDs.map(\.uuidString)
+            let strings = self.expansion.expandedGroupIDs.map(\.uuidString)
             UserDefaults.standard.set(strings, forKey: Keys.expandedGroupIDs)
         }
 
@@ -536,24 +531,24 @@ extension SidebarOutlineView {
         }
 
         func syncSelection() {
-            guard let outlineView, let targetID = self.selectedProjectID else {
-                self.outlineView?.deselectAll(nil)
-                return
-            }
+            guard let outlineView = self.outlineView else { return }
 
             self.isUpdatingSelection = true
             defer { self.isUpdatingSelection = false }
 
-            // Find and select the row
-            for row in 0..<outlineView.numberOfRows {
-                if
-                    let node = outlineView.item(atRow: row) as? SidebarNode,
-                    node.id == targetID
-                {
-                    outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-                    return
-                }
+            guard let targetID = self.selectedProjectID else {
+                outlineView.deselectAll(nil)
+                return
             }
+
+            if let row = self.row(ofProjectWithID: targetID) {
+                outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+            }
+        }
+
+        private func row(ofProjectWithID id: UUID?) -> Int? {
+            guard let id, let outlineView = self.outlineView else { return nil }
+            return (0..<outlineView.numberOfRows).first { (outlineView.item(atRow: $0) as? SidebarNode)?.id == id }
         }
     }
 }

@@ -27,6 +27,19 @@ struct Item: Identifiable, Hashable {
         case open
         case closed
     }
+
+    /// Format: `{item-stem}.attachments/` as sibling to the item file
+    var attachmentsDirectoryURL: URL {
+        let stem = self.filePath.deletingPathExtension().lastPathComponent
+        return self.filePath.deletingLastPathComponent()
+            .appendingPathComponent(stem + CLIConstants.FileConventions.attachmentDirectorySuffix, isDirectory: true)
+    }
+
+    /// Attachments are either file names or URLs
+    static func isURL(attachment: String) -> Bool {
+        attachment.hasPrefix(CLIConstants.FileConventions.URLScheme.http)
+            || attachment.hasPrefix(CLIConstants.FileConventions.URLScheme.https)
+    }
 }
 
 extension Item {

@@ -10,13 +10,6 @@ import Foundation
 
 /// Writes body content directly to markdown files (preserves frontmatter)
 struct FileWriter {
-    struct Error: LocalizedError {
-        let message: String
-        var errorDescription: String? {
-            self.message
-        }
-    }
-
     private let parser = Parser()
 
     /// Update the body of an item file, preserving frontmatter. Recreates the file if it was deleted externally.
@@ -28,7 +21,7 @@ struct FileWriter {
         if let path {
             let content = try String(contentsOf: path, encoding: .utf8)
             guard let parts = self.parser.splitFrontmatter(from: content) else {
-                throw Error(message: "Invalid frontmatter in \(path.lastPathComponent)")
+                throw Parser.Error.invalidFrontmatter(in: path)
             }
             frontmatter = parts.frontmatter
         } else {
@@ -52,8 +45,7 @@ struct FileWriter {
 
         let files = FileManager.default.enumerator(at: project.stackURL, includingPropertiesForKeys: nil)
         return files?.lazy.compactMap { $0 as? URL }.first {
-            $0.pathExtension == CLIConstants.FileConventions.markdownExtension && $0.lastPathComponent
-                .hasPrefix(item.id)
+            CLIConstants.FileConventions.isItemFile($0.path) && $0.lastPathComponent.hasPrefix(item.id)
         }
     }
 }

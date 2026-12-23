@@ -60,7 +60,11 @@ struct EditItemSheet: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                self.labelsContent
+                LabelPicker(
+                    labels: self.windowState.currentProjectState?.labels ?? [],
+                    selectedLabels: self.$selectedLabels,
+                    newLabelText: self.$newLabelText
+                )
             }
 
             // Category section (only for non-templates)
@@ -70,7 +74,11 @@ struct EditItemSheet: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
 
-                    self.categoryContent
+                    CategoryPicker(
+                        categories: self.windowState.currentProjectState?.categories ?? [],
+                        selectedCategory: self.$selectedCategory,
+                        newCategoryText: self.$newCategoryText
+                    )
                 }
             }
 
@@ -114,98 +122,6 @@ struct EditItemSheet: View {
         .frame(width: 400)
     }
 
-    @ViewBuilder
-    private var labelsContent: some View {
-        // Combine existing project labels with item's labels
-        let projectLabels = Set((self.windowState.currentProjectState?.labels ?? []).map(\.name))
-        let allLabels = projectLabels.union(self.selectedLabels).sorted()
-
-        if allLabels.isEmpty, self.newLabelText.isEmpty {
-            Text(String(localized: "No labels yet", comment: "No labels placeholder"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("EditItemSheet.noLabelsLabel")
-        } else {
-            FlowLayout(spacing: 4) {
-                ForEach(allLabels, id: \.self) { label in
-                    LabelToggleButton(
-                        label: label,
-                        isSelected: self.selectedLabels.contains(label)
-                    ) {
-                        self.toggleLabel(label)
-                    }
-                }
-            }
-        }
-
-        HStack {
-            TextField(
-                String(localized: "New label...", comment: "New label placeholder"),
-                text: self.$newLabelText
-            )
-            .textFieldStyle(.roundedBorder)
-            .accessibilityLabel(Text(
-                "New label",
-                tableName: "Accessibility",
-                bundle: .main,
-                comment: "Accessibility label for the field that names a new label"
-            ))
-            .accessibilityIdentifier("EditItemSheet.newLabelField")
-
-            Button(String(localized: "Add", comment: "Add label button")) {
-                self.addNewLabel()
-            }
-            .disabled(self.newLabelText.trimmingCharacters(in: .whitespaces).isEmpty)
-            .accessibilityLabel(Text(
-                "Add label",
-                tableName: "Accessibility",
-                bundle: .main,
-                comment: "Accessibility label for the button that adds the typed label"
-            ))
-            .accessibilityIdentifier("EditItemSheet.addLabelButton")
-        }
-    }
-
-    private func toggleLabel(_ label: String) {
-        if self.selectedLabels.contains(label) {
-            self.selectedLabels.remove(label)
-        } else {
-            self.selectedLabels.insert(label)
-        }
-    }
-
-    private var categoryContent: some View {
-        CategoryPicker(
-            categories: self.allCategoryNames,
-            selectedCategory: self.$selectedCategory,
-            newCategoryText: self.$newCategoryText,
-            showAddButton: true,
-            onAddCategory: self.addNewCategory
-        )
-    }
-
-    private var allCategoryNames: [String] {
-        var categories = Set((self.windowState.currentProjectState?.categories ?? []).map(\.name))
-        if let current = self.selectedCategory {
-            categories.insert(current)
-        }
-        return categories.sorted()
-    }
-
-    private func addNewLabel() {
-        let label = self.newLabelText.trimmingCharacters(in: .whitespaces)
-        guard !label.isEmpty else { return }
-        self.selectedLabels.insert(label)
-        self.newLabelText = ""
-    }
-
-    private func addNewCategory() {
-        let category = self.newCategoryText.trimmingCharacters(in: .whitespaces)
-        guard !category.isEmpty else { return }
-        self.selectedCategory = category
-        self.newCategoryText = ""
-    }
-
     private func saveChanges() {
         guard let projectState = self.windowState.currentProjectState else { return }
 
@@ -214,29 +130,15 @@ struct EditItemSheet: View {
 
         Task {
             do {
-                // Update title if changed
-                let newTitle = self.title.trimmingCharacters(in: .whitespaces)
-                if newTitle != self.item.title {
-                    _ = try await projectState.updateTitle(of: self.item, to: newTitle)
-                }
-
-                // Update labels
-                let currentLabels = Set(self.item.labels)
-                let labelsToAdd = Array(self.selectedLabels.subtracting(currentLabels))
-                let labelsToRemove = Array(currentLabels.subtracting(self.selectedLabels))
-
-                if !labelsToAdd.isEmpty {
-                    try await projectState.addLabels(labelsToAdd, to: self.item)
-                }
-                if !labelsToRemove.isEmpty {
-                    try await projectState.removeLabels(labelsToRemove, from: self.item)
-                }
-
-                // Update category if changed
-                if self.selectedCategory != self.item.category {
-                    try await projectState.updateCategory(of: self.item, to: self.selectedCategory)
-                }
-
+                try await projectState.update(
+                    self.item,
+                    title: self.title.trimmingCharacters(in: .whitespaces),
+                    labels: LabelPicker.labels(byAdding: self.newLabelText, to: self.selectedLabels),
+                    category: CategoryPicker.category(
+                        selected: self.selectedCategory,
+                        newCategoryText: self.newCategoryText
+                    )
+                )
                 self.dismiss()
             } catch {
                 self.errorMessage = error.localizedDescription

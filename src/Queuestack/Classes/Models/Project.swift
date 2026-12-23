@@ -36,75 +36,57 @@ struct Project: Identifiable, Hashable, Codable {
         self.path.appendingPathComponent(self.stackDir)
     }
 
-    var archiveURL: URL {
-        self.stackURL.appendingPathComponent(self.archiveDir)
-    }
-
     var templateURL: URL {
         self.stackURL.appendingPathComponent(self.templateDir)
     }
 
-    /// Validates that this folder contains a .queuestack file
-    var isValid: Bool {
-        let configPath = self.path.appendingPathComponent(CLIConstants.FileConventions.configFileName)
-        return FileManager.default.fileExists(atPath: configPath.path)
+    /// Whether the folder was deleted, as opposed to being unavailable, e.g. on an unmounted volume
+    var isDeleted: Bool {
+        let parent = self.path.deletingLastPathComponent().path
+        return !FileManager.default.fileExists(atPath: self.path.path)
+            && FileManager.default.fileExists(atPath: parent)
+            && parent != "/Volumes"
     }
-}
 
-extension Project {
-    struct Error: LocalizedError {
-        let message: String
-        var errorDescription: String? {
-            self.message
+    /// Reads the directory names the way the CLI does: the project's config overrides the global one
+    mutating func resolveDirectories() {
+        let projectConfig = self.path.appendingPathComponent(CLIConstants.FileConventions.configFileName)
+        guard FileManager.default.fileExists(atPath: projectConfig.path) else { return }
+
+        let globalConfig = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(CLIConstants.FileConventions.globalConfigPath)
+        let configs = [projectConfig, globalConfig].compactMap { try? String(contentsOf: $0, encoding: .utf8) }
+
+        func directory(_ key: String, default defaultName: String) -> String {
+            configs.lazy.compactMap { Self.configValue(for: key, in: $0) }.first ?? defaultName
         }
+
+        typealias Defaults = CLIConstants.FileConventions.DefaultDirectories
+        self.stackDir = directory("stack_dir", default: Defaults.stack)
+        self.archiveDir = directory("archive_dir", default: Defaults.archive)
+        self.templateDir = directory("template_dir", default: Defaults.templates)
     }
 
-    /// Creates a Project from a folder URL, reading config if present
     static func from(url: URL) throws -> Project {
         let configPath = url.appendingPathComponent(CLIConstants.FileConventions.configFileName)
         guard FileManager.default.fileExists(atPath: configPath.path) else {
-            throw Error(message: "Not a queuestack project: \(url.lastPathComponent)")
+            throw ProjectAdditionError.notQueuestackProject(name: url.lastPathComponent)
         }
 
-        var stackDir = CLIConstants.FileConventions.DefaultDirectories.stack
-        var archiveDir = CLIConstants.FileConventions.DefaultDirectories.archive
-        var templateDir = CLIConstants.FileConventions.DefaultDirectories.templates
-
-        // Parse .queuestack config file for custom directories
-        if let configContent = try? String(contentsOf: configPath, encoding: .utf8) {
-            for line in configContent.components(separatedBy: .newlines) {
-                let trimmed = line.trimmingCharacters(in: .whitespaces)
-                if trimmed.hasPrefix("#") || trimmed.isEmpty { continue }
-
-                if let value = Self.parseConfigValue(line: trimmed, key: "stack_dir") {
-                    stackDir = value
-                } else if let value = Self.parseConfigValue(line: trimmed, key: "archive_dir") {
-                    archiveDir = value
-                } else if let value = Self.parseConfigValue(line: trimmed, key: "template_dir") {
-                    templateDir = value
-                }
-            }
-        }
-
-        return Project(
-            name: url.lastPathComponent,
-            path: url,
-            stackDir: stackDir,
-            archiveDir: archiveDir,
-            templateDir: templateDir
-        )
+        var project = Project(name: url.lastPathComponent, path: url)
+        project.resolveDirectories()
+        return project
     }
 
-    private static func parseConfigValue(line: String, key: String) -> String? {
-        let pattern = #"^\s*\#(key)\s*=\s*"([^"]+)""#
-            .replacingOccurrences(of: "#(key)", with: key)
+    private static func configValue(for key: String, in config: String) -> String? {
+        let pattern = "(?m)^\\s*\(key)\\s*=\\s*(?:\"([^\"]+)\"|'([^']+)')"
         guard
             let regex = try? NSRegularExpression(pattern: pattern),
-            let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
-            let valueRange = Range(match.range(at: 1), in: line) else
+            let match = regex.firstMatch(in: config, range: NSRange(config.startIndex..., in: config)) else
         {
             return nil
         }
-        return String(line[valueRange])
+        return (Range(match.range(at: 1), in: config) ?? Range(match.range(at: 2), in: config))
+            .map { String(config[$0]) }
     }
 }

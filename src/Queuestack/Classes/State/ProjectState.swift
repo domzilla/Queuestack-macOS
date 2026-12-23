@@ -18,8 +18,8 @@ final class ProjectState {
     private(set) var openItems: [Item] = []
     private(set) var closedItems: [Item] = []
     private(set) var templateItems: [Item] = []
-    private(set) var labels: [Label] = []
-    private(set) var categories: [Category] = []
+    private(set) var labels: [String] = []
+    private(set) var categories: [String] = []
 
     private(set) var isLoading = false
     private(set) var error: (any Error)?
@@ -27,57 +27,14 @@ final class ProjectState {
     private let service: Service
 
     /// Labels fetched from the CLI (includes labels with no active items).
-    private var cliLabels: [Label] = []
+    private var cliLabels: [String] = []
 
     /// Categories fetched from the CLI (includes empty categories from directory structure).
-    private var cliCategories: [Category] = []
-
-    /// Per-item serial queues for refresh operations.
-    /// Ensures same item isn't refreshed concurrently, but different items can refresh in parallel.
-    private var itemRefreshQueues: [String: AsyncStream<Void>.Continuation] = [:]
-
-    /// Tracks last processed modification date per path to skip stale refreshes.
-    private var lastProcessedModificationDates: [String: Date] = [:]
+    private var cliCategories: [String] = []
 
     init(project: Project, service: Service) {
         self.project = project
         self.service = service
-    }
-
-    /// Records modification dates for loaded items to enable stale refresh detection.
-    private func recordModificationDates(for items: [Item]) {
-        for item in items {
-            let path = item.filePath.path
-            if
-                let attrs = try? FileManager.default.attributesOfItem(atPath: path),
-                let modDate = attrs[.modificationDate] as? Date
-            {
-                self.lastProcessedModificationDates[path] = modDate
-            }
-        }
-    }
-
-    /// Gets or creates a serial refresh queue for a specific item path.
-    private func refreshQueue(for path: String) -> AsyncStream<Void>.Continuation {
-        if let existing = self.itemRefreshQueues[path] {
-            return existing
-        }
-
-        let stream = AsyncStream<Void> { continuation in
-            self.itemRefreshQueues[path] = continuation
-        }
-
-        // Start consumer task for this item
-        Task { [weak self] in
-            for await _ in stream {
-                guard let self else { break }
-                await self.processRefresh(path: path)
-            }
-            // Clean up when stream ends
-            self?.itemRefreshQueues.removeValue(forKey: path)
-        }
-
-        return self.itemRefreshQueues[path]!
     }
 
     // MARK: - All Items
@@ -98,237 +55,122 @@ final class ProjectState {
         self.error = nil
 
         do {
-            async let itemsResult = self.service.loadAllItems(in: self.project)
-            async let labelsResult = self.service.listLabels(in: self.project)
-            async let categoriesResult = self.service.listCategories(in: self.project)
+            async let labels = self.service.listLabels(in: self.project)
+            async let categories = self.service.listCategories(in: self.project)
+            self.cliLabels = await (try? labels) ?? []
+            self.cliCategories = await (try? categories) ?? []
 
-            let (open, closed, templates) = try await itemsResult
-            DZLog("Loaded: \(open.count) open, \(closed.count) closed, \(templates.count) templates")
-            self.openItems = open
-            self.closedItems = closed
-            self.templateItems = templates
-
-            self.cliLabels = await (try? labelsResult) ?? []
-            self.cliCategories = await (try? categoriesResult) ?? []
-
-            // Record modification dates to skip stale FSEvents refreshes
-            self.recordModificationDates(for: open + closed + templates)
-
-            // Compute labels and categories from loaded items
-            self.computeLabelsAndCategories()
+            let items = try await self.service.loadAllItems(in: self.project)
+            self.templateItems = items.filter(\.isTemplate)
+            self.openItems = items.filter { !$0.isTemplate && $0.status == .open }
+            self.closedItems = items.filter { !$0.isTemplate && $0.status == .closed }
+            self.updateLabelsAndCategories()
         } catch {
             self.error = error
-            DZLog("loadItems error: \(error)")
             DZErrorLog(error)
         }
 
         self.isLoading = false
-        DZLog("loadItems() finished, isLoading=\(self.isLoading)")
-    }
-
-    func refresh() async {
-        await self.loadItems()
+        DZLog("loadItems() finished with \(self.allItems.count) items")
     }
 
     /// Refresh only specific items that changed (incremental update).
-    /// Each item has its own serial queue - different items refresh in parallel, same item serialized.
     func refreshItems(at paths: [String]) {
         for path in paths {
-            DZLog("refreshItems(at:) queuing: \(path)")
-            self.refreshQueue(for: path).yield()
-        }
-    }
-
-    /// Processes a refresh for a single item (called serially per-item from queue consumer).
-    private func processRefresh(path: String) async {
-        let fileURL = URL(filePath: path)
-
-        // Check if file still exists
-        if FileManager.default.fileExists(atPath: path) {
-            // Check modification date to skip stale refreshes
-            if
-                let attrs = try? FileManager.default.attributesOfItem(atPath: path),
-                let modDate = attrs[.modificationDate] as? Date
-            {
-                if
-                    let lastProcessed = self.lastProcessedModificationDates[path],
-                    modDate <= lastProcessed
-                {
-                    DZLog("processRefresh() skipping stale: \(path)")
-                    return
+            if FileManager.default.fileExists(atPath: path) {
+                do {
+                    try self.store(self.service.readItem(at: URL(filePath: path), in: self.project))
+                } catch {
+                    DZErrorLog(error)
                 }
-                self.lastProcessedModificationDates[path] = modDate
+            } else {
+                self.removeItem { $0.filePath.path == path }
             }
-
-            // File exists - read and update/add
-            do {
-                let updatedItem = try self.service.readItem(at: fileURL, in: self.project)
-                self.updateOrAddItem(updatedItem)
-                DZLog("processRefresh() updated: \(updatedItem.id)")
-            } catch {
-                DZLog("processRefresh() failed: \(path) - \(error)")
-            }
-        } else {
-            // File was deleted - remove from arrays and tracking
-            self.removeItem(at: fileURL)
-            self.lastProcessedModificationDates.removeValue(forKey: path)
-            DZLog("processRefresh() removed: \(path)")
         }
-
-        // Recompute labels and categories
-        self.computeLabelsAndCategories()
+        self.updateLabelsAndCategories()
     }
 
-    private func updateOrAddItem(_ item: Item) {
-        // Determine which array the item belongs to
+    /// Adds the item or replaces its previous version, which may have had another status
+    private func store(_ item: Item) {
+        self.removeItem { $0.id == item.id }
+
         if item.isTemplate {
-            if let index = self.templateItems.firstIndex(where: { $0.id == item.id }) {
-                self.templateItems[index] = item
-            } else {
-                self.templateItems.append(item)
-            }
+            self.templateItems.append(item)
         } else if item.status == .closed {
-            // Remove from open if it was there (status changed)
-            self.openItems.removeAll { $0.id == item.id }
-            if let index = self.closedItems.firstIndex(where: { $0.id == item.id }) {
-                self.closedItems[index] = item
-            } else {
-                self.closedItems.append(item)
-            }
+            self.closedItems.append(item)
         } else {
-            // Remove from closed if it was there (status changed)
-            self.closedItems.removeAll { $0.id == item.id }
-            if let index = self.openItems.firstIndex(where: { $0.id == item.id }) {
-                self.openItems[index] = item
-            } else {
-                self.openItems.append(item)
-            }
+            self.openItems.append(item)
         }
     }
 
-    private func removeItem(at fileURL: URL) {
-        self.openItems.removeAll { $0.filePath == fileURL }
-        self.closedItems.removeAll { $0.filePath == fileURL }
-        self.templateItems.removeAll { $0.filePath == fileURL }
+    private func removeItem(where matches: (Item) -> Bool) {
+        self.openItems.removeAll(where: matches)
+        self.closedItems.removeAll(where: matches)
+        self.templateItems.removeAll(where: matches)
     }
 
-    private func computeLabelsAndCategories() {
-        // Compute labels: merge CLI labels (includes unused labels) with item-derived counts
-        var labelCounts: [String: Int] = [:]
-        for label in self.cliLabels {
-            labelCounts[label.name] = 0
-        }
-        for item in self.allItems {
-            for label in item.labels {
-                labelCounts[label, default: 0] += 1
-            }
-        }
-        self.labels = labelCounts.map { Label(name: $0.key, itemCount: $0.value) }
-            .sorted { $0.name < $1.name }
-
-        // Compute categories: merge CLI categories (includes empty dirs) with item-derived counts
-        var categoryCounts: [String: Int] = [:]
-        for category in self.cliCategories {
-            categoryCounts[category.name] = 0
-        }
-        for item in self.allItems {
-            if let category = item.category {
-                categoryCounts[category, default: 0] += 1
-            }
-        }
-        self.categories = categoryCounts.map { Category(name: $0.key, itemCount: $0.value) }
-            .sorted { $0.name < $1.name }
+    private func updateLabelsAndCategories() {
+        self.labels = Set(self.cliLabels).union(self.allItems.flatMap(\.labels)).sorted()
+        self.categories = Set(self.cliCategories).union(self.allItems.compactMap(\.category)).sorted()
     }
 
     // MARK: - Item Operations
 
-    func createItem(title: String, labels: [String], category: String?) async throws -> Item {
+    func createItem(title: String, labels: [String], category: String?, asTemplate: Bool) async throws -> Item {
         let item = try await self.service.createItem(
             title: title,
             labels: labels,
             category: category,
+            asTemplate: asTemplate,
             in: self.project
         )
-        await self.refresh()
+        self.store(item)
+        self.updateLabelsAndCategories()
         return item
     }
 
-    func createTemplate(title: String, labels: [String]) async throws -> Item {
-        let item = try await self.service.createTemplate(
+    func update(_ item: Item, title: String, labels: Set<String>, category: String?) async throws {
+        try await self.store(self.service.update(
+            item,
             title: title,
             labels: labels,
+            category: category,
             in: self.project
-        )
-        await self.refresh()
-        return item
+        ))
+        self.updateLabelsAndCategories()
     }
 
     func updateBody(of item: Item, to newBody: String) throws {
-        let updatedItem = try self.service.updateBody(of: item, to: newBody, in: self.project)
-        self.updateOrAddItem(updatedItem)
+        try self.store(self.service.updateBody(of: item, to: newBody, in: self.project))
     }
 
     func closeItem(_ item: Item) async throws {
-        try await self.service.close(item: item, in: self.project)
-        self.refreshItems(at: [item.filePath.path])
+        try await self.store(self.service.close(item: item, in: self.project))
     }
 
     func reopenItem(_ item: Item) async throws {
-        try await self.service.reopen(item: item, in: self.project)
-        self.refreshItems(at: [item.filePath.path])
+        try await self.store(self.service.reopen(item: item, in: self.project))
     }
 
-    func addLabels(_ labels: [String], to item: Item) async throws {
-        try await self.service.addLabels(labels, to: item, in: self.project)
-        self.refreshItems(at: [item.filePath.path])
-    }
+    func trashItem(_ item: Item) throws {
+        try FileManager.default.trashItem(at: item.filePath, resultingItemURL: nil)
+        self.removeItem { $0.id == item.id }
+        self.updateLabelsAndCategories()
 
-    func removeLabels(_ labels: [String], from item: Item) async throws {
-        try await self.service.removeLabels(labels, from: item, in: self.project)
-        self.refreshItems(at: [item.filePath.path])
-    }
-
-    func updateCategory(of item: Item, to category: String?) async throws {
-        try await self.service.updateCategory(of: item, to: category, in: self.project)
-        self.refreshItems(at: [item.filePath.path])
-    }
-
-    func updateTitle(of item: Item, to newTitle: String) async throws -> Item {
-        let updated = try await self.service.updateTitle(of: item, to: newTitle, in: self.project)
-        await self.refresh()
-        return updated
+        if FileManager.default.fileExists(atPath: item.attachmentsDirectoryURL.path) {
+            try FileManager.default.trashItem(at: item.attachmentsDirectoryURL, resultingItemURL: nil)
+        }
     }
 
     // MARK: - Attachments
 
-    func addAttachment(_ attachment: String, to item: Item) async throws {
-        try await self.service.addAttachment(attachment, to: item, in: self.project)
-        self.refreshItems(at: [item.filePath.path])
-    }
-
     func addAttachments(_ attachments: [String], to item: Item) async throws {
-        for attachment in attachments {
-            try await self.service.addAttachment(attachment, to: item, in: self.project)
-        }
-        self.refreshItems(at: [item.filePath.path])
-    }
-
-    func removeAttachment(at index: Int, from item: Item) async throws {
-        try await self.service.removeAttachment(at: index, from: item, in: self.project)
+        try await self.service.addAttachments(attachments, to: item, in: self.project)
         self.refreshItems(at: [item.filePath.path])
     }
 
     func removeAttachments(at indices: [Int], from item: Item) async throws {
-        // Delete in reverse order to maintain correct indices
-        for index in indices.sorted(by: >) {
-            try await self.service.removeAttachment(at: index, from: item, in: self.project)
-        }
+        try await self.service.removeAttachments(at: indices, from: item, in: self.project)
         self.refreshItems(at: [item.filePath.path])
-    }
-
-    // MARK: - Search
-
-    func search(query: String, fullText: Bool = false, closed: Bool = false) async throws -> [Item] {
-        try await self.service.search(query: query, in: self.project, fullText: fullText, closed: closed)
     }
 }

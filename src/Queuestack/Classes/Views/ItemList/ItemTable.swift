@@ -20,7 +20,8 @@ struct ItemTable: View {
 
         List(self.windowState.filteredItems, selection: $windowState.selectedItemID) { item in
             ItemRow(item: item)
-                .id("\(item.id)-\(item.labels.count)")
+                // The list caches row heights, which depend on the labels
+                .id("\(item.id)-\(item.labels.joined(separator: ","))")
         }
         .listStyle(.inset)
         .alternatingRowBackgrounds(.disabled)
@@ -50,7 +51,7 @@ struct ItemTable: View {
         ) {
             Button(String(localized: "Delete", comment: "Delete button"), role: .destructive) {
                 if let item = self.itemToDelete {
-                    self.deleteItem(item)
+                    self.windowState.delete(item)
                 }
             }
             .accessibilityIdentifier("ItemTable.confirmDeleteButton")
@@ -60,40 +61,9 @@ struct ItemTable: View {
             .accessibilityIdentifier("ItemTable.cancelDeleteButton")
         } message: {
             Text(String(
-                localized: "Are you sure you want to delete this item? This action cannot be undone.",
+                localized: "The item and its attachments will be moved to the Trash.",
                 comment: "Delete confirmation message"
             ))
-        }
-    }
-
-    private func deleteItem(_ item: Item) {
-        Task {
-            do {
-                // Trash the item file
-                let trashProcess = Process()
-                trashProcess.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-                trashProcess.arguments = ["trash", item.filePath.path]
-                try trashProcess.run()
-                trashProcess.waitUntilExit()
-
-                // Also trash the attachments directory if it exists
-                let stem = item.filePath.deletingPathExtension().lastPathComponent
-                let attachmentsDir = item.filePath.deletingLastPathComponent()
-                    .appendingPathComponent("\(stem).attachments")
-                if FileManager.default.fileExists(atPath: attachmentsDir.path) {
-                    let attachmentsProcess = Process()
-                    attachmentsProcess.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-                    attachmentsProcess.arguments = ["trash", attachmentsDir.path]
-                    try attachmentsProcess.run()
-                    attachmentsProcess.waitUntilExit()
-                }
-
-                // Reload items after deletion
-                await self.windowState.currentProjectState?.loadItems()
-                self.windowState.selectedItemID = nil
-            } catch {
-                DZFoundation.DZErrorLog(error)
-            }
         }
     }
 
@@ -116,7 +86,7 @@ struct ItemTable: View {
         if item.status == .open {
             Button {
                 Task {
-                    try? await self.windowState.currentProjectState?.closeItem(item)
+                    await self.windowState.close(item)
                 }
             } label: {
                 SwiftUI.Label(
@@ -128,7 +98,7 @@ struct ItemTable: View {
         } else if item.status == .closed {
             Button {
                 Task {
-                    try? await self.windowState.currentProjectState?.reopenItem(item)
+                    await self.windowState.reopen(item)
                 }
             } label: {
                 SwiftUI.Label(

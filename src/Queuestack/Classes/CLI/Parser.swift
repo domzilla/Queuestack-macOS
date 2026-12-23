@@ -15,6 +15,13 @@ struct Parser {
         var errorDescription: String? {
             self.message
         }
+
+        static func invalidFrontmatter(in file: URL) -> Error {
+            Error(message: String(
+                localized: "Invalid frontmatter in \(file.lastPathComponent)",
+                comment: "Error when an item file can't be parsed"
+            ))
+        }
     }
 
     // MARK: - Frontmatter Parsing
@@ -43,7 +50,7 @@ struct Parser {
     /// Parse a markdown file with YAML frontmatter
     func parseMarkdownFile(content: String, filePath: URL) throws -> ParsedItem {
         guard let (rawFrontmatter, rawBody) = self.splitFrontmatter(from: content) else {
-            throw Error(message: "Invalid frontmatter in \(filePath.lastPathComponent)")
+            throw Error.invalidFrontmatter(in: filePath)
         }
 
         let bodyContent = rawBody.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -53,10 +60,13 @@ struct Parser {
             let id = frontmatter["id"] as? String,
             let title = frontmatter["title"] as? String else
         {
-            throw Error(message: "Invalid frontmatter in \(filePath.lastPathComponent)")
+            throw Error.invalidFrontmatter(in: filePath)
         }
 
-        let author = frontmatter["author"] as? String ?? "Unknown"
+        let author = frontmatter["author"] as? String ?? String(
+            localized: "Unknown",
+            comment: "Author of an item without one"
+        )
         let statusString = frontmatter["status"] as? String ?? "open"
         let status = Item.Status(rawValue: statusString) ?? .open
         let labels = frontmatter["labels"] as? [String] ?? []
@@ -80,21 +90,18 @@ struct Parser {
         )
     }
 
-    /// Extract category from file path (subdirectory name under queuestack/)
+    /// Extract category from file path (subdirectory name under queuestack/ or its archive)
     func extractCategory(from filePath: URL, project: Project) -> String? {
         let relativePath = filePath.path.replacingOccurrences(of: project.stackURL.path + "/", with: "")
-        let components = relativePath.components(separatedBy: "/")
+        var directories = relativePath.components(separatedBy: "/").dropLast()
 
-        // If there's more than one component, the first is the category
-        // (unless it's .archive or .templates)
-        if components.count > 1 {
-            let category = components[0]
-            if category != project.archiveDir, category != project.templateDir {
-                return category
-            }
+        if directories.first == project.templateDir {
+            return nil
         }
-
-        return nil
+        if directories.first == project.archiveDir {
+            directories.removeFirst()
+        }
+        return directories.first
     }
 
     // MARK: - Simple YAML Parser

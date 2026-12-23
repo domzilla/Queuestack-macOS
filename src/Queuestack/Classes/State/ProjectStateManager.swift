@@ -36,15 +36,6 @@ final class ProjectStateManager {
         return state
     }
 
-    /// Remove cached state for a project
-    func removeState(for projectID: UUID) {
-        self.states.removeValue(forKey: projectID)
-        // Force-stop watcher regardless of ref count (project is being removed)
-        self.watchers[projectID]?.stop()
-        self.watchers.removeValue(forKey: projectID)
-        self.watcherRefCounts.removeValue(forKey: projectID)
-    }
-
     /// Start watching a project for file changes.
     /// Multiple callers can watch the same project; a single FSEventWatcher
     /// is shared and released when the last caller stops watching.
@@ -63,11 +54,13 @@ final class ProjectStateManager {
         let watcher = FSEventWatcher()
         self.watchers[id] = watcher
 
-        watcher.start(path: project.stackURL) { [weak self] changedPaths in
-            guard let self else { return }
-            DZLog("File change detected for \(changedPaths.count) file(s)")
-            if let state = self.states[id] {
-                state.refreshItems(at: changedPaths)
+        watcher.start(path: project.stackURL) { [weak self] change in
+            guard let state = self?.states[id] else { return }
+            switch change {
+            case let .items(paths):
+                state.refreshItems(at: paths)
+            case .directories:
+                Task { await state.loadItems() }
             }
         }
     }

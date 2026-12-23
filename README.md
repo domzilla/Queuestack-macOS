@@ -35,6 +35,7 @@ The app is a thin GUI layer over the `qs` CLI. It does **not** reimplement any b
 |-----------|-----|
 | List, search, create, update, close, reopen | Calls `qs` commands |
 | Edit item body | Writes directly to the Markdown file |
+| Delete item | Moves the file and its attachments to the Trash |
 | Detect external changes | Watches the project directory via FSEvents |
 
 This means your data is always plain Markdown — the same files the CLI, `grep`, `git`, and your editor see.

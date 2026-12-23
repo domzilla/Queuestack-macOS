@@ -20,266 +20,113 @@ final class Service {
         self.runner = CLIRunner(binaryPath: binaryPath)
     }
 
-    // MARK: - Single Item Read
+    // MARK: - Reading
 
-    /// Read a single item from a file path
     func readItem(at path: URL, in project: Project) throws -> Item {
         try self.fileReader.readItem(at: path, project: project)
     }
 
-    // MARK: - List Operations
+    func loadAllItems(in project: Project) async throws -> [Item] {
+        async let openPaths = self.listPaths(flag: CLIConstants.List.Flag.open, in: project)
+        async let closedPaths = self.listPaths(flag: CLIConstants.List.Flag.closed, in: project)
+        async let templatePaths = self.listPaths(flag: CLIConstants.List.Flag.templates, in: project)
 
-    /// List open items in a project
-    func listOpenItems(in project: Project) async throws -> [Item] {
-        DZLog("listOpenItems in project: \(project.path.path)")
-        return try await self.listItems(flag: CLIConstants.List.Flag.open, in: project)
+        // Read last and in one go, so that changes made while listing aren't missed
+        let paths = try await openPaths + closedPaths + templatePaths
+        return self.fileReader.readItems(at: paths, project: project)
     }
 
-    /// List closed items in a project
-    func listClosedItems(in project: Project) async throws -> [Item] {
-        try await self.listItems(flag: CLIConstants.List.Flag.closed, in: project)
-    }
-
-    /// List templates in a project
     func listTemplates(in project: Project) async throws -> [Item] {
-        try await self.listItems(flag: CLIConstants.List.Flag.templates, in: project)
+        let paths = try await self.listPaths(flag: CLIConstants.List.Flag.templates, in: project)
+        return self.fileReader.readItems(at: paths, project: project)
     }
 
-    /// Shared helper for list operations
-    private func listItems(flag: String, in project: Project) async throws -> [Item] {
-        let args = [
-            CLIConstants.List.command,
-            flag,
-            CLIConstants.List.Flag.noInteractive,
-        ]
-        let result = try await self.runner.run(arguments: args, workingDirectory: project.path)
-
-        if let error = result.error {
-            throw error
-        }
-
-        let paths = result.lines
-            .filter { $0.hasSuffix(CLIConstants.FileConventions.markdownExtensionWithDot) }
-            .map { project.path.appendingPathComponent($0) }
-        return try self.fileReader.readItems(at: paths, project: project)
+    func listLabels(in project: Project) async throws -> [String] {
+        try await self.listNames(flag: CLIConstants.List.Flag.labels, in: project)
     }
 
-    /// List all unique labels in a project
-    func listLabels(in project: Project) async throws -> [Label] {
-        let args = [
-            CLIConstants.List.command,
-            CLIConstants.List.Flag.labels,
-            CLIConstants.List.Flag.noInteractive,
-        ]
-        let result = try await self.runner.run(arguments: args, workingDirectory: project.path)
-
-        if let error = result.error {
-            throw error
-        }
-
-        return result.lines
-            .filter { !$0.isEmpty }
-            .map { Label(name: $0) }
+    func listCategories(in project: Project) async throws -> [String] {
+        try await self.listNames(flag: CLIConstants.List.Flag.categories, in: project)
     }
 
-    /// List all unique categories in a project
-    func listCategories(in project: Project) async throws -> [Category] {
-        let args = [
-            CLIConstants.List.command,
-            CLIConstants.List.Flag.categories,
-            CLIConstants.List.Flag.noInteractive,
-        ]
-        let result = try await self.runner.run(arguments: args, workingDirectory: project.path)
-
-        if let error = result.error {
-            throw error
-        }
-
-        return result.lines
-            .filter { !$0.isEmpty }
-            .map { Category(name: $0) }
-    }
-
-    // MARK: - Search
-
-    /// Search items by query
-    func search(
-        query: String,
-        in project: Project,
-        fullText: Bool = false,
-        closed: Bool = false
-    ) async throws
-        -> [Item]
-    {
-        var args = [
+    /// Full-text search
+    func search(query: String, in project: Project, closed: Bool) async throws -> [Item] {
+        var arguments = [
             CLIConstants.Search.command,
-            query,
             CLIConstants.Search.Flag.noInteractive,
+            CLIConstants.Search.Flag.fullText,
         ]
-        if fullText {
-            args.append(CLIConstants.Search.Flag.fullText)
-        }
         if closed {
-            args.append(CLIConstants.Search.Flag.closed)
+            arguments.append(CLIConstants.Search.Flag.closed)
         }
+        arguments += [CLIConstants.endOfOptions, query]
 
-        let result = try await self.runner.run(arguments: args, workingDirectory: project.path)
-
+        let result = try await self.runner.run(arguments: arguments, workingDirectory: project.path)
         if result.isNoMatchesResult {
             return []
         }
-
         if let error = result.error {
             throw error
         }
-
-        let paths = result.lines.map { project.path.appendingPathComponent($0) }
-        return try self.fileReader.readItems(at: paths, project: project)
+        return self.fileReader.readItems(at: self.itemPaths(in: result.lines, of: project), project: project)
     }
 
-    // MARK: - Create
+    // MARK: - Creating
 
-    /// Create a new item
     func createItem(
         title: String,
-        labels: [String] = [],
-        category: String? = nil,
+        labels: [String],
+        category: String?,
+        asTemplate: Bool,
         in project: Project
     ) async throws
         -> Item
     {
-        var args = [
-            CLIConstants.New.command,
-            title,
-            CLIConstants.New.Flag.noInteractive,
-        ]
-
-        for label in labels {
-            args.append(contentsOf: [CLIConstants.New.Flag.label, label])
+        var arguments = [CLIConstants.New.command, CLIConstants.New.Flag.noInteractive]
+        if asTemplate {
+            arguments.append(CLIConstants.New.Flag.asTemplate)
         }
-
+        arguments += labels.map { "\(CLIConstants.New.Flag.label)=\($0)" }
         if let category {
-            args.append(contentsOf: [CLIConstants.New.Flag.category, category])
+            arguments.append("\(CLIConstants.New.Flag.category)=\(category)")
         }
+        arguments += [CLIConstants.endOfOptions, title]
 
-        let result = try await self.runner.run(arguments: args, workingDirectory: project.path)
-
-        if let error = result.error {
-            throw error
-        }
-
-        // CLI outputs the created file path
-        guard let relativePath = result.lines.first else {
-            throw CLIRunner.Error(message: "No file path returned from create")
-        }
-
-        let filePath = project.path.appendingPathComponent(relativePath)
-        return try self.fileReader.readItem(at: filePath, project: project)
+        return try await self.runReturningItem(arguments, in: project)
     }
 
-    /// Create a new template
-    func createTemplate(
+    // MARK: - Updating
+
+    /// Updates everything that differs from the item in a single command, so it can't be applied partially
+    func update(
+        _ item: Item,
         title: String,
-        labels: [String] = [],
+        labels: Set<String>,
+        category: String?,
         in project: Project
     ) async throws
         -> Item
     {
-        var args = [
-            CLIConstants.New.command,
-            title,
-            CLIConstants.New.Flag.asTemplate,
-            CLIConstants.New.Flag.noInteractive,
-        ]
-
-        for label in labels {
-            args.append(contentsOf: [CLIConstants.New.Flag.label, label])
+        var changes: [String] = []
+        if title != item.title {
+            changes.append("\(CLIConstants.Update.Flag.title)=\(title)")
         }
-
-        let result = try await self.runner.run(arguments: args, workingDirectory: project.path)
-
-        if let error = result.error {
-            throw error
+        changes += labels.subtracting(item.labels).sorted().map { "\(CLIConstants.Update.Flag.label)=\($0)" }
+        changes += Set(item.labels).subtracting(labels).sorted().map {
+            "\(CLIConstants.Update.Flag.removeLabel)=\($0)"
         }
-
-        guard let relativePath = result.lines.first else {
-            throw CLIRunner.Error(message: "No file path returned from create template")
+        if category != item.category {
+            changes.append(
+                category.map { "\(CLIConstants.Update.Flag.category)=\($0)" }
+                    ?? CLIConstants.Update.Flag.removeCategory
+            )
         }
+        guard !changes.isEmpty else { return item }
 
-        let filePath = project.path.appendingPathComponent(relativePath)
-        return try self.fileReader.readItem(at: filePath, project: project)
-    }
-
-    // MARK: - Update
-
-    /// Update an item's title
-    func updateTitle(of item: Item, to newTitle: String, in project: Project) async throws -> Item {
-        let args = [
-            CLIConstants.Update.command,
-            CLIConstants.Update.Flag.id, item.id,
-            CLIConstants.Update.Flag.title, newTitle,
-        ]
-        let result = try await self.runner.run(arguments: args, workingDirectory: project.path)
-
-        if let error = result.error {
-            throw error
-        }
-
-        // CLI outputs "✓ Updated item: <path>" - extract the path portion
-        // Find first line containing ".md" and extract path after last ": "
-        let newPath: URL
-        if
-            let outputLine = result.lines
-                .first(where: { $0.contains(CLIConstants.FileConventions.markdownExtensionWithDot) }),
-            let pathStart = outputLine.range(of: ": ", options: .backwards)
-        {
-            let relativePath = String(outputLine[pathStart.upperBound...])
-            newPath = project.path.appendingPathComponent(relativePath)
-        } else {
-            newPath = item.filePath
-        }
-
-        return try self.fileReader.readItem(at: newPath, project: project)
-    }
-
-    /// Add labels to an item
-    func addLabels(_ labels: [String], to item: Item, in project: Project) async throws {
-        var additionalArgs: [String] = []
-        for label in labels {
-            additionalArgs.append(contentsOf: [CLIConstants.Update.Flag.label, label])
-        }
-        try await self.runUpdate(item: item, additionalArgs: additionalArgs, in: project)
-    }
-
-    /// Remove labels from an item
-    func removeLabels(_ labels: [String], from item: Item, in project: Project) async throws {
-        var additionalArgs: [String] = []
-        for label in labels {
-            additionalArgs.append(contentsOf: [CLIConstants.Update.Flag.removeLabel, label])
-        }
-        try await self.runUpdate(item: item, additionalArgs: additionalArgs, in: project)
-    }
-
-    /// Update item's category
-    func updateCategory(of item: Item, to category: String?, in project: Project) async throws {
-        let additionalArgs: [String] = if let category {
-            [CLIConstants.Update.Flag.category, category]
-        } else {
-            [CLIConstants.Update.Flag.removeCategory]
-        }
-        try await self.runUpdate(item: item, additionalArgs: additionalArgs, in: project)
-    }
-
-    /// Shared helper for update operations
-    private func runUpdate(item: Item, additionalArgs: [String], in project: Project) async throws {
-        var args = [CLIConstants.Update.command, CLIConstants.Update.Flag.id, item.id]
-        args.append(contentsOf: additionalArgs)
-
-        let result = try await self.runner.run(arguments: args, workingDirectory: project.path)
-
-        if let error = result.error {
-            throw error
-        }
+        return try await self.runReturningItem(
+            [CLIConstants.Update.command, CLIConstants.Update.Flag.id, item.id] + changes,
+            in: project
+        )
     }
 
     /// Update item body (direct file write, not via CLI)
@@ -288,70 +135,94 @@ final class Service {
         return try self.fileReader.readItem(at: path, project: project)
     }
 
-    // MARK: - Close / Reopen
-
-    /// Close an item (move to archive)
-    func close(item: Item, in project: Project) async throws {
-        let args = [CLIConstants.Close.command, CLIConstants.Close.Flag.id, item.id]
-        let result = try await self.runner.run(arguments: args, workingDirectory: project.path)
-
-        if let error = result.error {
-            throw error
-        }
+    func close(item: Item, in project: Project) async throws -> Item {
+        try await self.runReturningItem(
+            [CLIConstants.Close.command, CLIConstants.Close.Flag.id, item.id],
+            in: project
+        )
     }
 
-    /// Reopen an item (move from archive)
-    func reopen(item: Item, in project: Project) async throws {
-        let args = [CLIConstants.Reopen.command, CLIConstants.Reopen.Flag.id, item.id]
-        let result = try await self.runner.run(arguments: args, workingDirectory: project.path)
-
-        if let error = result.error {
-            throw error
-        }
+    func reopen(item: Item, in project: Project) async throws -> Item {
+        try await self.runReturningItem(
+            [CLIConstants.Reopen.command, CLIConstants.Reopen.Flag.id, item.id],
+            in: project
+        )
     }
 
     // MARK: - Attachments
 
-    /// Add an attachment to an item
-    func addAttachment(_ attachment: String, to item: Item, in project: Project) async throws {
-        let args = [
-            CLIConstants.Attachments.command,
-            CLIConstants.Attachments.Add.subcommand,
-            CLIConstants.Attachments.Add.Flag.id, item.id,
-            attachment,
-        ]
-        let result = try await self.runner.run(arguments: args, workingDirectory: project.path)
+    /// - Parameter attachments: File paths or URLs
+    func addAttachments(_ attachments: [String], to item: Item, in project: Project) async throws {
+        try await self.run(
+            [
+                CLIConstants.Attachments.command,
+                CLIConstants.Attachments.Add.subcommand,
+                CLIConstants.Attachments.Add.Flag.id, item.id,
+                CLIConstants.endOfOptions,
+            ] + attachments,
+            in: project
+        )
+    }
 
+    /// - Parameter indices: 0-based
+    func removeAttachments(at indices: [Int], from item: Item, in project: Project) async throws {
+        try await self.run(
+            [
+                CLIConstants.Attachments.command,
+                CLIConstants.Attachments.Remove.subcommand,
+                CLIConstants.Attachments.Remove.Flag.id, item.id,
+            ] + indices.map { String($0 + 1) }, // the CLI counts from 1
+            in: project
+        )
+    }
+
+    // MARK: - Helpers
+
+    /// - Returns: The non-empty lines of the output
+    @discardableResult
+    private func run(_ arguments: [String], in project: Project) async throws -> [String] {
+        let result = try await self.runner.run(arguments: arguments, workingDirectory: project.path)
         if let error = result.error {
             throw error
         }
+        return result.lines
     }
 
-    /// Remove an attachment from an item by index (0-based)
-    func removeAttachment(at index: Int, from item: Item, in project: Project) async throws {
-        // CLI uses 1-based indices internally
-        let cliIndex = index + 1
-        let args = [
-            CLIConstants.Attachments.command,
-            CLIConstants.Attachments.Remove.subcommand,
-            CLIConstants.Attachments.Remove.Flag.id, item.id,
-            String(cliIndex),
-        ]
-        let result = try await self.runner.run(arguments: args, workingDirectory: project.path)
-
-        if let error = result.error {
-            throw error
+    /// Runs a command that prints the path of the item it created or changed
+    private func runReturningItem(_ arguments: [String], in project: Project) async throws -> Item {
+        let lines = try await self.run(arguments, in: project)
+        guard let path = self.itemPaths(in: lines, of: project).first else {
+            throw CLIRunner.Error(message: String(
+                localized: "Unexpected response from the queuestack CLI",
+                comment: "Error when the output of the qs command line tool can't be interpreted"
+            ))
         }
+        return try self.fileReader.readItem(at: path, project: project)
     }
 
-    // MARK: - Bulk Operations
+    private func listPaths(flag: String, in project: Project) async throws -> [URL] {
+        let lines = try await self.run(
+            [CLIConstants.List.command, flag, CLIConstants.List.Flag.noInteractive],
+            in: project
+        )
+        return self.itemPaths(in: lines, of: project)
+    }
 
-    /// Load all items (open, closed, templates) for a project
-    func loadAllItems(in project: Project) async throws -> (open: [Item], closed: [Item], templates: [Item]) {
-        async let openItems = self.listOpenItems(in: project)
-        async let closedItems = self.listClosedItems(in: project)
-        async let templateItems = self.listTemplates(in: project)
+    private func listNames(flag: String, in project: Project) async throws -> [String] {
+        let lines = try await self.run(
+            [CLIConstants.List.command, flag, CLIConstants.List.Flag.noInteractive],
+            in: project
+        )
+        return lines.filter { !CLIConstants.List.emptyMessages.contains($0) }
+    }
 
-        return try await (openItems, closedItems, templateItems)
+    /// Paths are printed on their own or after a message, like "✓ Updated item: <path>"
+    private func itemPaths(in lines: [String], of project: Project) -> [URL] {
+        lines
+            .filter { $0.hasSuffix(CLIConstants.FileConventions.markdownExtensionWithDot) }
+            .map { line in
+                let path = line.range(of: ": ", options: .backwards).map { String(line[$0.upperBound...]) } ?? line
+                return project.path.appendingPathComponent(path)
+            }
     }
 }

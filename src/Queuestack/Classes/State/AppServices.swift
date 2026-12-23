@@ -16,6 +16,9 @@ final class AppServices {
     let service: Service
     let projectState: ProjectStateManager
 
+    /// The open windows
+    @ObservationIgnored let windowStates = NSHashTable<WindowState>.weakObjects()
+
     init() {
         self.projects = ProjectManager()
         self.service = Service(binaryPath: CLIConstants.defaultBinaryPath)

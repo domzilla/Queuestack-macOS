@@ -56,9 +56,25 @@ final class WindowState {
         self.editingBodyItem != nil && self.editingBodyText != self.savedBodyText
     }
 
-    /// Call this when project selection changes (use .onChange in views)
-    func handleProjectSelectionChange() {
-        self.onProjectSelectionChanged()
+    // MARK: - Presentation State
+
+    enum Sheet: String, Identifiable {
+        case newItem
+        case newTemplate
+
+        var id: Self {
+            self
+        }
+    }
+
+    var presentedSheet: Sheet?
+
+    /// Description of the last failed operation, shown in an alert
+    var errorMessage: String?
+
+    func presentError(_ error: any Error) {
+        DZErrorLog(error)
+        self.errorMessage = error.localizedDescription
     }
 
     // MARK: - Filter State
@@ -110,6 +126,7 @@ final class WindowState {
 
     init(services: AppServices) {
         self.services = services
+        services.windowStates.add(self)
     }
 
     deinit {
@@ -151,8 +168,7 @@ final class WindowState {
             projectState.templateItems
         }
 
-        let filtered = items.filter { self.filter.matches($0) }
-        return self.filter.sorted(filtered)
+        return items.filter { self.filter.matches($0) }.sorted { $0.id < $1.id }
     }
 
     var allProjects: [Project] {
@@ -163,10 +179,6 @@ final class WindowState {
 
     func selectProject(_ project: Project) {
         self.selectedProjectID = project.id
-    }
-
-    func selectItem(_ item: Item) {
-        self.selectedItemID = item.id
     }
 
     func clearItemSelection() {
@@ -187,11 +199,15 @@ final class WindowState {
         if self.editingBodyItem == nil {
             self.startEditingBody(for: item)
         } else if self.editingBodyItemID == item.id {
+            self.editingBodyItem = item
+
+            // Reading a file trims its body, so differing only in outer whitespace isn't an external change
+            guard item.body != self.savedBodyText.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+
             // Keep local unsaved changes
             if !self.hasUnsavedBodyChanges {
                 self.editingBodyText = item.body
             }
-            self.editingBodyItem = item
             self.savedBodyText = item.body
         }
     }
@@ -225,7 +241,7 @@ final class WindowState {
             self.savedBodyText = self.editingBodyText
             return true
         } catch {
-            DZErrorLog(error)
+            self.presentError(error)
             return false
         }
     }
@@ -243,8 +259,12 @@ final class WindowState {
         self.savedBodyText = ""
     }
 
-    private func onProjectSelectionChanged() {
-        DZLog("onProjectSelectionChanged: selectedProjectID=\(String(describing: self.selectedProjectID))")
+    /// Call this when project selection changes (use .onChange in views)
+    func handleProjectSelectionChange() {
+        DZLog("handleProjectSelectionChange: selectedProjectID=\(String(describing: self.selectedProjectID))")
+
+        // Categories belong to a project
+        self.filter.category = nil
 
         // Use pending item from global search navigation, or clear selection
         if let pending = self.pendingItemID {
@@ -285,6 +305,7 @@ final class WindowState {
         DZLog("performGlobalSearch called with query: '\(query)' scope: \(self.globalSearchScope)")
         guard !query.isEmpty else {
             self.globalSearchResults = []
+            self.isGlobalSearching = false
             return
         }
 
@@ -296,23 +317,16 @@ final class WindowState {
                 let items: [Item]
                 switch self.globalSearchScope {
                 case .open:
-                    items = try await self.services.service.search(
-                        query: query,
-                        in: project,
-                        fullText: true
-                    )
+                    items = try await self.services.service.search(query: query, in: project, closed: false)
                 case .closed:
-                    items = try await self.services.service.search(
-                        query: query,
-                        in: project,
-                        fullText: true,
-                        closed: true
-                    )
+                    items = try await self.services.service.search(query: query, in: project, closed: true)
                 case .template:
                     // CLI doesn't support template search, filter client-side
                     let allTemplates = try await self.services.service.listTemplates(in: project)
-                    let lowercasedQuery = query.lowercased()
-                    items = allTemplates.filter { $0.title.lowercased().contains(lowercasedQuery) }
+                    items = allTemplates.filter {
+                        $0.title.localizedCaseInsensitiveContains(query)
+                            || $0.body.localizedCaseInsensitiveContains(query)
+                    }
                 }
 
                 DZLog("Search in \(project.name): found \(items.count) items")
@@ -322,16 +336,14 @@ final class WindowState {
             } catch {
                 DZErrorLog(error)
             }
+
+            // The query or scope changed, so another search is running already
+            guard !Task.isCancelled else { return }
         }
 
         DZLog("Global search complete: \(results.count) projects with results")
         self.globalSearchResults = results
         self.isGlobalSearching = false
-    }
-
-    func clearGlobalSearch() {
-        self.globalSearchQuery = ""
-        self.globalSearchResults = []
     }
 
     func navigateToSearchResult(_ item: Item, in project: Project) {
@@ -347,34 +359,51 @@ final class WindowState {
 
     // MARK: - Item Operations
 
-    func createItem(title: String, labels: [String] = [], category: String? = nil) async throws -> Item? {
-        guard let projectState = self.currentProjectState else { return nil }
-        let item = try await projectState.createItem(title: title, labels: labels, category: category)
+    func createItem(title: String, labels: [String], category: String?, asTemplate: Bool) async throws {
+        guard let projectState = self.currentProjectState else { return }
+        let item = try await projectState.createItem(
+            title: title,
+            labels: labels,
+            category: category,
+            asTemplate: asTemplate
+        )
+        if asTemplate {
+            self.filter.mode = .templates
+        }
         self.selectedItemID = item.id
-        return item
     }
 
-    func createTemplate(title: String, labels: [String] = []) async throws -> Item? {
-        guard let projectState = self.currentProjectState else { return nil }
-        let item = try await projectState.createTemplate(title: title, labels: labels)
-        self.filter.mode = .templates
-        self.selectedItemID = item.id
-        return item
+    /// The selection is cleared when the item's status changes
+    func close(_ item: Item) async {
+        do {
+            try await self.currentProjectState?.closeItem(item)
+        } catch {
+            self.presentError(error)
+        }
     }
 
-    func closeSelectedItem() async throws {
-        guard
-            let item = self.selectedItem,
-            let projectState = self.currentProjectState else { return }
-        try await projectState.closeItem(item)
-        self.selectedItemID = nil
+    /// The selection is cleared when the item's status changes
+    func reopen(_ item: Item) async {
+        do {
+            try await self.currentProjectState?.reopenItem(item)
+        } catch {
+            self.presentError(error)
+        }
     }
 
-    func reopenSelectedItem() async throws {
-        guard
-            let item = self.selectedItem,
-            let projectState = self.currentProjectState else { return }
-        try await projectState.reopenItem(item)
-        self.selectedItemID = nil
+    func delete(_ item: Item) {
+        do {
+            try self.currentProjectState?.trashItem(item)
+        } catch {
+            self.presentError(error)
+        }
+
+        guard self.currentProjectState?.item(withID: item.id) == nil else { return }
+        if self.editingBodyItemID == item.id {
+            self.clearBodyEditing()
+        }
+        if self.selectedItemID == item.id {
+            self.clearItemSelection()
+        }
     }
 }

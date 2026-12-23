@@ -14,69 +14,36 @@ struct CategoryPicker: View {
     @Binding var selectedCategory: String?
     @Binding var newCategoryText: String
 
-    /// If true, shows an "Add" button next to the text field.
-    /// If false, typing in the text field clears the selection and the text is used directly.
-    var showAddButton: Bool = false
-
-    /// Called when the Add button is tapped (only when showAddButton is true)
-    var onAddCategory: (() -> Void)?
-
     var body: some View {
-        // None option
         self.categoryOption(nil)
 
-        // Existing categories
         ForEach(self.categories, id: \.self) { category in
             self.categoryOption(category)
         }
 
-        // New category input
-        if self.showAddButton {
-            HStack {
-                TextField(
-                    String(localized: "New category...", comment: "New category placeholder"),
-                    text: self.$newCategoryText
-                )
-                .textFieldStyle(.roundedBorder)
-                .accessibilityLabel(Text(
-                    "New category",
-                    tableName: "Accessibility",
-                    bundle: .main,
-                    comment: "Accessibility label for the field that names a new category"
-                ))
-                .accessibilityIdentifier("CategoryPicker.newCategoryField")
-
-                Button(String(localized: "Add", comment: "Add category button")) {
-                    self.onAddCategory?()
-                }
-                .disabled(self.newCategoryText.trimmingCharacters(in: .whitespaces).isEmpty)
-                .accessibilityLabel(Text(
-                    "Add category",
-                    tableName: "Accessibility",
-                    bundle: .main,
-                    comment: "Accessibility label for the button that adds the typed category"
-                ))
-                .accessibilityIdentifier("CategoryPicker.addCategoryButton")
-            }
-        } else {
-            TextField(
-                String(localized: "New category...", comment: "New category placeholder"),
-                text: self.$newCategoryText
-            )
-            .textFieldStyle(.roundedBorder)
-            .accessibilityLabel(Text(
-                "New category",
-                tableName: "Accessibility",
-                bundle: .main,
-                comment: "Accessibility label for the field that names a new category"
-            ))
-            .accessibilityIdentifier("CategoryPicker.newCategoryField")
-            .onChange(of: self.newCategoryText) { _, newValue in
-                if !newValue.isEmpty {
-                    self.selectedCategory = nil
-                }
+        TextField(
+            String(localized: "New category...", comment: "New category placeholder"),
+            text: self.$newCategoryText
+        )
+        .textFieldStyle(.roundedBorder)
+        .accessibilityLabel(Text(
+            "New category",
+            tableName: "Accessibility",
+            bundle: .main,
+            comment: "Accessibility label for the field that names a new category"
+        ))
+        .accessibilityIdentifier("CategoryPicker.newCategoryField")
+        .onChange(of: self.newCategoryText) { _, newValue in
+            if !newValue.isEmpty {
+                self.selectedCategory = nil
             }
         }
+    }
+
+    /// The typed category takes effect without being added explicitly
+    static func category(selected: String?, newCategoryText: String) -> String? {
+        let newCategory = newCategoryText.trimmingCharacters(in: .whitespaces)
+        return newCategory.isEmpty ? selected : newCategory
     }
 
     @ViewBuilder

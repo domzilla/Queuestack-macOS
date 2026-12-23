@@ -41,11 +41,10 @@ final class ProjectManager {
         }
 
         do {
-            let decoder = JSONDecoder()
-            self.sidebarTree = try decoder.decode([SidebarNode].self, from: data)
-
-            // Validate projects still exist
-            self.validateProjects()
+            let tree = try JSONDecoder().decode([SidebarNode].self, from: data)
+            self.sidebarTree = self.removingDeletedProjects(from: tree)
+            // The config files may have changed since the project was added
+            self.sidebarTree.updateProjects { $0.resolveDirectories() }
         } catch {
             DZErrorLog(error)
             self.loadError = error
@@ -63,21 +62,13 @@ final class ProjectManager {
         }
     }
 
-    private func validateProjects() {
-        // Remove projects whose folders no longer exist
-        self.sidebarTree = self.removeInvalidProjects(from: self.sidebarTree)
-    }
-
-    private func removeInvalidProjects(from nodes: [SidebarNode]) -> [SidebarNode] {
-        nodes.compactMap { node -> SidebarNode? in
+    private func removingDeletedProjects(from nodes: [SidebarNode]) -> [SidebarNode] {
+        nodes.compactMap { node in
             switch node {
             case let .project(project):
-                if project.isValid {
-                    return node
-                }
-                return nil
+                return project.isDeleted ? nil : node
             case var .group(group):
-                group.children = self.removeInvalidProjects(from: group.children)
+                group.children = self.removingDeletedProjects(from: group.children)
                 return .group(group)
             }
         }
@@ -90,10 +81,10 @@ final class ProjectManager {
         self.sidebarTree.insertNode(node, inGroupWithID: groupID)
     }
 
-    func addGroup(name: String, toGroupWithID groupID: UUID? = nil) {
+    func addGroup(name: String) {
         let group = Group(name: name)
         let node = SidebarNode.group(group)
-        self.sidebarTree.insertNode(node, inGroupWithID: groupID)
+        self.sidebarTree.insertNode(node, inGroupWithID: nil)
     }
 
     func removeNode(id: UUID) {
@@ -114,56 +105,26 @@ final class ProjectManager {
     }
 
     /// Move a node to a new location (handles circular group prevention)
-    /// Returns true if the move was successful
-    @discardableResult
-    func moveNode(id: UUID, toGroupWithID targetGroupID: UUID?, at index: Int) -> Bool {
+    /// - Parameter index: The index before the node is removed from its current location
+    func moveNode(id: UUID, toGroupWithID targetGroupID: UUID?, at index: Int) {
         // Prevent circular drops: can't drop a group into itself or its descendants
-        if let targetGroupID, self.sidebarTree.isAncestor(id, of: targetGroupID) {
-            return false
-        }
-        if id == targetGroupID {
-            return false
+        if let targetGroupID, id == targetGroupID || self.sidebarTree.isAncestor(id, of: targetGroupID) {
+            return
         }
 
-        // Check if it's a no-op (same position)
-        let currentParentID = self.sidebarTree.findParentID(of: id)
-        if currentParentID == targetGroupID {
-            // Same parent - check if same index
-            let nodes: [SidebarNode]
-            if
-                let parentID = currentParentID,
-                let parent = self.sidebarTree.findNode(id: parentID),
-                case let .group(group) = parent
-            {
-                nodes = group.children
-            } else if currentParentID == nil {
-                nodes = self.sidebarTree
-            } else {
-                return false
-            }
-
-            if let currentIndex = nodes.indexOfNode(id: id) {
-                // Account for removal shifting indices
-                let effectiveIndex = index > currentIndex ? index - 1 : index
-                if currentIndex == effectiveIndex {
-                    return false // No-op
-                }
+        var targetIndex = index
+        if self.sidebarTree.findParentID(of: id) == targetGroupID {
+            let parent = targetGroupID.flatMap { self.sidebarTree.findNode(id: $0) }
+            let siblings = parent?.children ?? self.sidebarTree
+            if let currentIndex = siblings.indexOfNode(id: id), currentIndex < index {
+                targetIndex -= 1
             }
         }
 
-        // Remove from current location
-        guard let node = self.sidebarTree.removeNode(id: id) else {
-            return false
-        }
-
-        // Insert at new location
-        self.sidebarTree.insertNode(node, inGroupWithID: targetGroupID, at: index)
-        return true
-    }
-
-    /// Check if a project with the given path already exists in the tree
-    func containsProject(at path: URL) -> Bool {
-        self.sidebarTree.containsProject(at: path)
+        var tree = self.sidebarTree
+        guard let node = tree.removeNode(id: id) else { return }
+        tree.insertNode(node, inGroupWithID: targetGroupID, at: targetIndex)
+        self.sidebarTree = tree
     }
 
     /// Validates and adds a project from a URL, checking for duplicates and valid queuestack config
@@ -174,18 +135,10 @@ final class ProjectManager {
     /// - Throws: `ProjectAdditionError` if validation fails
     @discardableResult
     func validateAndAddProject(from url: URL, toGroupWithID groupID: UUID?) throws -> Project {
-        // Check for .queuestack file
-        let configPath = url.appendingPathComponent(CLIConstants.FileConventions.configFileName)
-        guard FileManager.default.fileExists(atPath: configPath.path) else {
-            throw ProjectAdditionError.notQueuestackProject(name: url.lastPathComponent)
-        }
-
-        // Check for duplicates
-        guard !self.containsProject(at: url) else {
+        guard !self.sidebarTree.containsProject(at: url) else {
             throw ProjectAdditionError.alreadyAdded(name: url.lastPathComponent)
         }
 
-        // Create and add project
         let project = try Project.from(url: url)
         self.addProject(project, toGroupWithID: groupID)
         return project

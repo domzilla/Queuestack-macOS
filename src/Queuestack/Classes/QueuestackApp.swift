@@ -12,7 +12,7 @@ import SwiftUI
 
 @main
 struct QueuestackApp: App {
-    @State private var services = AppServices()
+    @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @State private var updateController = UpdateController()
     @FocusedValue(\.windowState) private var focusedWindowState
     @Environment(\.openWindow) private var openWindow
@@ -25,7 +25,7 @@ struct QueuestackApp: App {
     var body: some Scene {
         WindowGroup(id: "main") {
             ContentView()
-                .environment(self.services)
+                .environment(self.appDelegate.services)
         }
         .defaultSize(width: 1100, height: 700)
         .commands {
@@ -40,14 +40,14 @@ struct QueuestackApp: App {
             // Replace default "New Window" (⌘N) with ⇧⌘N
             CommandGroup(replacing: .newItem) {
                 Button(String(localized: "New Item...", comment: "Menu item to create item")) {
-                    NotificationCenter.default.post(name: .createNewItem, object: nil)
+                    self.focusedWindowState?.presentedSheet = .newItem
                 }
                 .keyboardShortcut("n", modifiers: [.command])
                 .disabled(self.focusedWindowState?.selectedProject == nil)
                 .accessibilityIdentifier("QueuestackApp.newItemButton")
 
                 Button(String(localized: "New Template...", comment: "Menu item to create template")) {
-                    NotificationCenter.default.post(name: .createNewTemplate, object: nil)
+                    self.focusedWindowState?.presentedSheet = .newTemplate
                 }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
                 .disabled(self.focusedWindowState?.selectedProject == nil)

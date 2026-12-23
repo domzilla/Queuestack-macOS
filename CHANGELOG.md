@@ -16,14 +16,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - The detail view no longer keeps showing an item after it was closed or reopened outside the app.
 - The unsaved changes alert now appears right away when an item with unsaved edits is closed or reopened.
+- Closing the window or quitting with unsaved edits now asks whether to save them.
+- Unsaved edits are no longer lost when the item's file is deleted or moved outside the app, when its project is deselected or removed, or when saving fails.
+- Undo no longer applies edits of the previously selected item to the current one.
 - Saving an item whose title contains `---` no longer wipes its author, date, status and labels.
-- Unsaved edits are no longer lost when the item's file is deleted outside the app or when saving fails.
+- Saving with ⌘S no longer moves the cursor or removes trailing line breaks.
+- Quotes and dashes are no longer replaced with typographic ones while typing.
+- Projects with several hundred items no longer hang while loading.
+- Projects that can't be loaded now show the reason instead of an empty list.
+- Projects on unmounted volumes are no longer removed from the sidebar.
+- Failed operations, like closing, deleting or attaching, now show an error.
+- New items and templates now open in the front window only.
+- New labels show up in the New Item sheet, and typed labels and categories are applied without clicking Add.
+- The Edit Item sheet no longer closes when the project reloads.
+- Deleting an item no longer deselects another one.
+- Closed items keep their category.
+- Custom stack, archive and template directories are fully supported, including those from the global configuration.
+- Titles and searches starting with a dash work, and titles and labels containing quotes are displayed correctly.
 - Opening a global search result from another project no longer shows an empty body.
-- Titles and labels containing quotes are displayed correctly.
+- Global search no longer shows results of the previous query.
+- Dragging a project down in the sidebar no longer drops it one position too low.
+- Collapsing a group no longer closes the selected project.
 - Discarding edits now restores the current file content if the item was also changed outside the app.
-- Cancelling a project change no longer selects the search result later on.
-- Unsaved edits can now be saved when the project is deselected or removed.
-- Saving right after an item was moved outside the app no longer creates a duplicate.
+- The app now finds the queuestack CLI on Intel Macs.
+- Renamed folders and projects opened through symbolic links are now updated correctly.
+- Bold italic text is highlighted correctly in the editor.
 
 ## [1.1.0] - 2026-03-02
 

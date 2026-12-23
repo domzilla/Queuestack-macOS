@@ -44,6 +44,10 @@ struct MarkdownTextView: NSViewRepresentable {
         let textView = MarkdownNSTextView()
         textView.delegate = context.coordinator
         textView.isRichText = false
+        // Would change code and frontmatter-like text while typing
+        textView.isAutomaticQuoteSubstitutionEnabled = false
+        textView.isAutomaticDashSubstitutionEnabled = false
+        textView.isAutomaticTextReplacementEnabled = false
         textView.allowsUndo = true
         textView.font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         textView.textColor = .labelColor
@@ -68,7 +72,6 @@ struct MarkdownTextView: NSViewRepresentable {
 
         // Set initial text
         textView.string = self.text
-        context.coordinator.textView = textView
 
         scrollView.documentView = textView
         return scrollView
@@ -84,21 +87,8 @@ struct MarkdownTextView: NSViewRepresentable {
         if !context.coordinator.isUpdating, textView.string != self.text {
             context.coordinator.isUpdating = true
             textView.string = self.text
-            if let textStorage = textView.textStorage {
-                let fullRange = NSRange(location: 0, length: textStorage.length)
-                textStorage.addAttribute(
-                    .font,
-                    value: NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular),
-                    range: fullRange
-                )
-                textStorage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: fullRange)
-                textStorage.delegate?.textStorage?(
-                    textStorage,
-                    didProcessEditing: .editedCharacters,
-                    range: fullRange,
-                    changeInLength: 0
-                )
-            }
+            // The text may belong to another item now
+            context.coordinator.undoManager.removeAllActions()
             context.coordinator.isUpdating = false
         }
     }
@@ -109,15 +99,19 @@ struct MarkdownTextView: NSViewRepresentable {
         let parent: MarkdownTextView
         let highlighter = MarkdownHighlighter()
         var isUpdating = false
-        weak var textView: MarkdownNSTextView?
+        /// Not the window's, so that it can be cleared without affecting other views
+        let undoManager = UndoManager()
 
         init(_ parent: MarkdownTextView) {
             self.parent = parent
         }
 
+        func undoManager(for _: NSTextView) -> UndoManager? {
+            self.undoManager
+        }
+
         func textDidChange(_ notification: Notification) {
-            guard !self.isUpdating else { return }
-            guard let textView = notification.object as? NSTextView else { return }
+            guard !self.isUpdating, let textView = notification.object as? NSTextView else { return }
 
             // Force text layout to complete synchronously.
             // Without this, the layout manager defers recalculation after

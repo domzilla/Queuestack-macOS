@@ -22,15 +22,6 @@ enum SidebarNode: Identifiable, Hashable, Codable {
         }
     }
 
-    var name: String {
-        switch self {
-        case let .group(group):
-            group.name
-        case let .project(project):
-            project.name
-        }
-    }
-
     var isGroup: Bool {
         if case .group = self { return true }
         return false
@@ -85,9 +76,9 @@ extension [SidebarNode] {
         self.flatMap { node -> [Project] in
             switch node {
             case let .group(group):
-                return group.children.allProjects
+                group.children.allProjects
             case let .project(project):
-                return [project]
+                [project]
             }
         }
     }
@@ -98,34 +89,12 @@ extension [SidebarNode] {
             if self[i].id == id {
                 return self.remove(at: i)
             }
-            if case var .group(group) = self[i] {
-                if let removed = group.children.removeNode(id: id) {
-                    self[i] = .group(group)
-                    return removed
-                }
+            if case var .group(group) = self[i], let removed = group.children.removeNode(id: id) {
+                self[i] = .group(group)
+                return removed
             }
         }
         return nil
-    }
-
-    /// Insert a node into a group (or at root if groupID is nil)
-    mutating func insertNode(_ node: SidebarNode, inGroupWithID groupID: UUID?) {
-        guard let groupID else {
-            self.append(node)
-            return
-        }
-
-        for i in self.indices {
-            if case var .group(group) = self[i], group.id == groupID {
-                group.children.append(node)
-                self[i] = .group(group)
-                return
-            }
-            if case var .group(group) = self[i] {
-                group.children.insertNode(node, inGroupWithID: groupID)
-                self[i] = .group(group)
-            }
-        }
     }
 
     /// Find the parent group ID of a node (nil if at root)
@@ -153,41 +122,21 @@ extension [SidebarNode] {
         guard let node = self.findNode(id: nodeID), case let .group(group) = node else {
             return false
         }
-        return group.children.containsNode(id: potentialDescendantID)
+        return group.children.findNode(id: potentialDescendantID) != nil
     }
 
-    /// Check if tree contains a node with the given ID (recursive)
-    func containsNode(id: UUID) -> Bool {
-        for node in self {
-            if node.id == id { return true }
-            if case let .group(group) = node {
-                if group.children.containsNode(id: id) {
-                    return true
-                }
-            }
-        }
-        return false
-    }
-
-    /// Insert a node at a specific index within a group (or root if groupID is nil)
-    mutating func insertNode(_ node: SidebarNode, inGroupWithID groupID: UUID?, at index: Int) {
+    /// Insert a node into a group (or root if groupID is nil), at the end if there is no index
+    mutating func insertNode(_ node: SidebarNode, inGroupWithID groupID: UUID?, at index: Int? = nil) {
         guard let groupID else {
-            let safeIndex = Swift.min(Swift.max(index, 0), self.count)
-            self.insert(node, at: safeIndex)
+            self.insert(node, at: Swift.min(Swift.max(index ?? self.count, 0), self.count))
             return
         }
 
         for i in self.indices {
-            if case var .group(group) = self[i], group.id == groupID {
-                let safeIndex = Swift.min(Swift.max(index, 0), group.children.count)
-                group.children.insert(node, at: safeIndex)
-                self[i] = .group(group)
-                return
-            }
-            if case var .group(group) = self[i] {
-                group.children.insertNode(node, inGroupWithID: groupID, at: index)
-                self[i] = .group(group)
-            }
+            guard case var .group(group) = self[i] else { continue }
+            group.children.insertNode(node, inGroupWithID: group.id == groupID ? nil : groupID, at: index)
+            self[i] = .group(group)
+            if group.id == groupID { return }
         }
     }
 
@@ -198,18 +147,19 @@ extension [SidebarNode] {
 
     /// Check if a project with the given path already exists
     func containsProject(at path: URL) -> Bool {
-        for node in self {
-            switch node {
-            case let .project(project):
-                if project.path == path {
-                    return true
-                }
-            case let .group(group):
-                if group.children.containsProject(at: path) {
-                    return true
-                }
+        self.allProjects.contains { $0.path == path }
+    }
+
+    mutating func updateProjects(_ update: (inout Project) -> Void) {
+        for i in self.indices {
+            switch self[i] {
+            case var .project(project):
+                update(&project)
+                self[i] = .project(project)
+            case var .group(group):
+                group.children.updateProjects(update)
+                self[i] = .group(group)
             }
         }
-        return false
     }
 }

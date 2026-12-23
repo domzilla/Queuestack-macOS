@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Resets Picker app to fresh install state
+# Resets Queuestack to fresh install state
 # Wrapper for the generic reset-app script
 #
 

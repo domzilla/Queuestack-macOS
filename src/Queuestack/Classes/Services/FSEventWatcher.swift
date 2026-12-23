@@ -11,42 +11,36 @@ import DZFoundation
 import Foundation
 
 /// Watches a directory tree for changes using FSEvents
-final class FSEventWatcher: @unchecked Sendable {
-    // All mutable state is protected by the lock
-    private nonisolated(unsafe) var streamRef: FSEventStreamRef?
-    private nonisolated(unsafe) var watchedPath: URL?
-    private nonisolated(unsafe) var onChange: (@MainActor (_ changedPaths: [String]) -> Void)?
-    private let lock = NSLock()
+@MainActor
+final class FSEventWatcher {
+    enum Change {
+        /// Item files were added, changed or removed
+        case items(paths: [String])
+        /// Directories were moved or removed, which isn't reported for the files inside
+        case directories
+    }
+
+    private var stream: FSEventStreamRef?
+    private var watchedPath = ""
+    /// FSEvents reports paths with symlinks resolved
+    private var resolvedPath = ""
+    private var onChange: ((Change) -> Void)?
 
     private let latency: CFTimeInterval = 0.3
 
-    deinit {
-        // Direct cleanup in deinit - must be synchronous and not call any isolated methods
-        self.lock.withLock {
-            if let stream = self.streamRef {
-                FSEventStreamStop(stream)
-                FSEventStreamInvalidate(stream)
-                FSEventStreamRelease(stream)
-            }
-            self.streamRef = nil
-            self.watchedPath = nil
-            self.onChange = nil
-        }
+    isolated deinit {
+        self.stop()
     }
 
-    /// Start watching a directory for changes
-    @MainActor
-    func start(path: URL, onChange: @escaping @MainActor (_ changedPaths: [String]) -> Void) {
-        // Stop any existing watcher
-        self.stopStreamSync()
+    func start(path: URL, onChange: @escaping (Change) -> Void) {
+        self.stop()
 
-        self.lock.withLock {
-            self.watchedPath = path
-            self.onChange = onChange
-        }
-
-        let pathString = path.path as CFString
-        let pathsToWatch = [pathString] as CFArray
+        self.watchedPath = path.path
+        self.resolvedPath = realpath(path.path, nil).map { resolved in
+            defer { free(resolved) }
+            return String(cString: resolved)
+        } ?? path.path
+        self.onChange = onChange
 
         var context = FSEventStreamContext()
         context.info = Unmanaged.passUnretained(self).toOpaque()
@@ -62,7 +56,7 @@ final class FSEventWatcher: @unchecked Sendable {
                 kCFAllocatorDefault,
                 Self.eventCallback,
                 &context,
-                pathsToWatch,
+                [path.path] as CFArray,
                 FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
                 self.latency,
                 flags
@@ -72,85 +66,64 @@ final class FSEventWatcher: @unchecked Sendable {
             return
         }
 
-        self.lock.withLock {
-            self.streamRef = stream
-        }
-
-        FSEventStreamSetDispatchQueue(stream, DispatchQueue.main)
+        self.stream = stream
+        FSEventStreamSetDispatchQueue(stream, .main)
         FSEventStreamStart(stream)
-
         DZLog("Started watching: \(path.path)")
     }
 
-    /// Stop watching
-    @MainActor
     func stop() {
-        self.stopStreamSync()
-    }
-
-    private nonisolated func stopStreamSync() {
-        var stream: FSEventStreamRef?
-        var path: URL?
-
-        self.lock.withLock {
-            stream = self.streamRef
-            path = self.watchedPath
-            self.streamRef = nil
-            self.watchedPath = nil
-            self.onChange = nil
-        }
-
-        guard let stream else { return }
+        guard let stream = self.stream else { return }
 
         FSEventStreamStop(stream)
         FSEventStreamInvalidate(stream)
         FSEventStreamRelease(stream)
-
-        if let path {
-            DZLog("Stopped watching: \(path.path)")
-        }
-    }
-
-    /// Check if currently watching a path
-    @MainActor
-    var isWatching: Bool {
-        self.lock.withLock {
-            self.streamRef != nil
-        }
+        self.stream = nil
+        self.onChange = nil
+        DZLog("Stopped watching: \(self.watchedPath)")
     }
 
     // MARK: - FSEvents Callback
 
-    private static let eventCallback: FSEventStreamCallback = { _, info, numEvents, eventPaths, _, _ in
-        guard let info else { return }
+    /// The stream is scheduled on the main queue
+    private nonisolated static let eventCallback: FSEventStreamCallback = { _, info, count, eventPaths, eventFlags, _ in
+        guard
+            let info,
+            let paths = unsafeBitCast(eventPaths, to: NSArray.self) as? [String] else { return }
+        let flags = Array(UnsafeBufferPointer(start: eventFlags, count: count))
 
         let watcher = Unmanaged<FSEventWatcher>.fromOpaque(info).takeUnretainedValue()
 
-        guard let paths = unsafeBitCast(eventPaths, to: NSArray.self) as? [String] else { return }
+        MainActor.assumeIsolated {
+            watcher.handleEvents(paths: paths, flags: flags)
+        }
+    }
 
-        // Collect markdown files that changed
-        var changedMarkdownPaths: [String] = []
-        for i in 0..<numEvents {
-            let path = paths[i]
-            if path.hasSuffix(CLIConstants.FileConventions.markdownExtensionWithDot) {
-                changedMarkdownPaths.append(path)
-                DZLog("FSEvent: \(path)")
+    private func handleEvents(paths: [String], flags: [FSEventStreamEventFlags]) {
+        var itemPaths: [String] = []
+
+        for (path, flags) in zip(paths, flags) {
+            if self.isDirectoryChange(path: path, flags: flags) {
+                self.onChange?(.directories)
+                return
+            }
+            if CLIConstants.FileConventions.isItemFile(path) {
+                itemPaths.append(self.watchedPath + path.dropFirst(self.resolvedPath.count))
             }
         }
 
-        if !changedMarkdownPaths.isEmpty {
-            let callback = watcher.lock.withLock {
-                watcher.onChange
-            }
-
-            if callback != nil {
-                DZLog("Triggering refresh callback for \(changedMarkdownPaths.count) file(s)")
-                DispatchQueue.main.async {
-                    Task { @MainActor in
-                        callback?(changedMarkdownPaths)
-                    }
-                }
-            }
+        if !itemPaths.isEmpty {
+            self.onChange?(.items(paths: itemPaths))
         }
+    }
+
+    private func isDirectoryChange(path: String, flags: FSEventStreamEventFlags) -> Bool {
+        let flags = Int(flags)
+        if flags & kFSEventStreamEventFlagMustScanSubDirs != 0 {
+            return true
+        }
+        return flags & kFSEventStreamEventFlagItemIsDir != 0
+            && flags & (kFSEventStreamEventFlagItemRenamed | kFSEventStreamEventFlagItemRemoved) != 0
+            && !CLIConstants.FileConventions.isInsideAttachmentDirectory(path)
     }
 }

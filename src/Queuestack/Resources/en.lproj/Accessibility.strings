@@ -1,9 +1,6 @@
 /* Accessibility label for the menu that adds a file or URL attachment */
 "Add attachment" = "Add attachment";
 
-/* Accessibility label for the button that adds the typed category */
-"Add category" = "Add category";
-
 /* Accessibility label for the button that adds the typed label */
 "Add label" = "Add label";
 
@@ -78,3 +75,6 @@
 
 /* Accessibility label for the dot that marks unsaved body changes */
 "Unsaved changes" = "Unsaved changes";
+
+/* Accessibility label for the field that holds the URL to attach */
+"URL" = "URL";

@@ -13,7 +13,7 @@ import Foundation
 actor CLIRunner {
     private let binaryPath: String
 
-    init(binaryPath: String = CLIConstants.defaultBinaryPath) {
+    init(binaryPath: String) {
         self.binaryPath = binaryPath
     }
 
@@ -34,12 +34,20 @@ actor CLIRunner {
 
         var error: Error? {
             guard !self.isSuccess else { return nil }
-            return Error(message: self.stderr.isEmpty ? "Command failed with exit code \(self.exitCode)" : self.stderr)
+            return Error(
+                message: self.stderr.isEmpty
+                    ? String(
+                        localized: "Command failed with exit code \(self.exitCode)",
+                        comment: "Error when qs fails"
+                    )
+                    : self.stderr
+            )
         }
 
-        /// Indicates search returned no matches (exit code 1 with "No matches" message)
+        /// The CLI reports an empty search result as an error
         var isNoMatchesResult: Bool {
-            self.exitCode == CLIConstants.Search.ExitCode.noMatches && self.stderr.contains("No matches")
+            self.exitCode == CLIConstants.Search.ExitCode.noMatches && self.stderr
+                .contains(CLIConstants.Search.noMatchesMessage)
         }
     }
 
@@ -52,37 +60,41 @@ actor CLIRunner {
 
     func run(
         arguments: [String],
-        workingDirectory: URL? = nil
+        workingDirectory: URL
     ) async throws
         -> Result
     {
         guard FileManager.default.fileExists(atPath: self.binaryPath) else {
-            throw Error(message: "CLI tool not found at \(self.binaryPath)")
+            throw Error(message: String(
+                localized: "The queuestack CLI was not found at \(self.binaryPath)",
+                comment: "Error when the qs command line tool is not installed"
+            ))
         }
 
         let process = Process()
         process.executableURL = URL(filePath: self.binaryPath)
         process.arguments = arguments
-
-        if let workingDirectory {
-            process.currentDirectoryURL = workingDirectory
-        }
+        process.currentDirectoryURL = workingDirectory
 
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
         process.standardOutput = stdoutPipe
         process.standardError = stderrPipe
+        process.standardInput = FileHandle.nullDevice
+
+        // Not waitUntilExit(): it can miss the exit when called from a concurrency thread
+        let (exited, exit) = AsyncStream<Void>.makeStream()
+        process.terminationHandler = { _ in exit.finish() }
 
         DZLog("Running: qs \(arguments.joined(separator: " "))")
 
         try process.run()
-        process.waitUntilExit()
 
-        let stdoutData = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
-        let stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
-
-        let stdout = String(data: stdoutData, encoding: .utf8) ?? ""
-        let stderr = String(data: stderrData, encoding: .utf8) ?? ""
+        // Read while the process is running: it blocks once a pipe's buffer (64 KB) is full
+        async let stdoutText = Self.readToEnd(of: stdoutPipe)
+        async let stderrText = Self.readToEnd(of: stderrPipe)
+        let (stdout, stderr) = await (stdoutText, stderrText)
+        for await _ in exited {}
 
         let result = Result(
             stdout: stdout.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -95,5 +107,16 @@ actor CLIRunner {
         }
 
         return result
+    }
+
+    private static func readToEnd(of pipe: Pipe) async -> String {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                // The CLI colors its messages even if they are piped
+                let text = String(decoding: data, as: UTF8.self).replacing(#/\u{1B}\[[0-9;]*m/#, with: "")
+                continuation.resume(returning: text)
+            }
+        }
     }
 }

@@ -100,9 +100,9 @@ struct ItemListHeader: View {
             }
             .accessibilityIdentifier("ItemListHeader.allCategoriesButton")
             Divider()
-            ForEach(categories, id: \.name) { category in
-                Button(category.name) {
-                    self.windowState.filter.category = category.name
+            ForEach(categories, id: \.self) { category in
+                Button(category) {
+                    self.windowState.filter.category = category
                 }
                 .accessibilityIdentifier("ItemListHeader.categoryOptionButton")
             }
@@ -118,6 +118,10 @@ struct ItemListHeader: View {
             bundle: .main,
             comment: "Accessibility label for the menu that filters the item list by category"
         ))
+        .accessibilityValue(
+            self.windowState.filter.category
+                ?? String(localized: "All Categories", comment: "All categories filter option")
+        )
         .accessibilityIdentifier("ItemListHeader.categoryPicker")
     }
 }

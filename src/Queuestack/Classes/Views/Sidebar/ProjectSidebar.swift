@@ -15,7 +15,8 @@ struct ProjectSidebar: View {
 
     @State private var showingAddProjectPicker = false
     @State private var showingAddGroupSheet = false
-    @State private var targetGroupID: UUID?
+    /// Outlives the outline view, which is replaced by the search results
+    @State private var expansion = SidebarExpansion()
     @State private var showingUnsavedAlert = false
     @State private var pendingProjectID: UUID?
     @State private var showingProjectError = false
@@ -27,8 +28,6 @@ struct ProjectSidebar: View {
     }
 
     var body: some View {
-        @Bindable var windowState = self.windowState
-
         self.sidebarContent
             .navigationTitle(String(localized: "Projects", comment: "Sidebar title"))
             .fileImporter(
@@ -38,7 +37,7 @@ struct ProjectSidebar: View {
                 self.handleAddProjectResult(result)
             }
             .sheet(isPresented: self.$showingAddGroupSheet) {
-                AddGroupSheet(targetGroupID: self.targetGroupID)
+                AddGroupSheet()
             }
             .alert(
                 String(localized: "Cannot Add Project", comment: "Add project error alert title"),
@@ -69,6 +68,12 @@ struct ProjectSidebar: View {
             .onChange(of: self.windowState.selectedProjectID) { oldValue, newValue in
                 DZLog("ProjectSidebar onChange: \(String(describing: oldValue)) -> \(String(describing: newValue))")
                 self.handleProjectSelectionChange(from: oldValue, to: newValue)
+            }
+            .onChange(of: self.windowState.services.projects.sidebarTree) {
+                // The project was removed, maybe in another window or along with its group
+                if self.windowState.selectedProjectID != nil, self.windowState.selectedProject == nil {
+                    self.windowState.selectedProjectID = nil
+                }
             }
             .unsavedChangesAlert(isPresented: self.$showingUnsavedAlert) { action in
                 switch action {
@@ -131,7 +136,7 @@ struct ProjectSidebar: View {
             do {
                 let project = try self.windowState.services.projects.validateAndAddProject(
                     from: url,
-                    toGroupWithID: self.targetGroupID
+                    toGroupWithID: nil
                 )
                 self.windowState.selectProject(project)
             } catch {
@@ -157,14 +162,7 @@ struct ProjectSidebar: View {
             SidebarOutlineView(
                 projects: self.windowState.services.projects,
                 selectedProjectID: $windowState.selectedProjectID,
-                onAddProject: { groupID in
-                    self.targetGroupID = groupID
-                    self.showingAddProjectPicker = true
-                },
-                onAddGroup: { groupID in
-                    self.targetGroupID = groupID
-                    self.showingAddGroupSheet = true
-                },
+                expansion: self.expansion,
                 onProjectAddError: { error in
                     self.projectErrorMessage = error.localizedDescription
                     self.showingProjectError = true
@@ -180,7 +178,6 @@ struct ProjectSidebar: View {
         HStack {
             Menu {
                 Button {
-                    self.targetGroupID = nil
                     self.showingAddProjectPicker = true
                 } label: {
                     SwiftUI.Label(
@@ -191,7 +188,6 @@ struct ProjectSidebar: View {
                 .accessibilityIdentifier("ProjectSidebar.addProjectButton")
 
                 Button {
-                    self.targetGroupID = nil
                     self.showingAddGroupSheet = true
                 } label: {
                     SwiftUI.Label(

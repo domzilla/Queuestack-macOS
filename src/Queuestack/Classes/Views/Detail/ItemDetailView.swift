@@ -104,7 +104,6 @@ struct ItemDetailView: View {
 
             // Resizable split between body and attachments
             VSplitView {
-                // Body section (TextEditor is already scrollable)
                 ItemBody()
                     .padding()
 
@@ -193,7 +192,7 @@ struct ItemDetailView: View {
     private func actionButton(_ item: Item) -> some View {
         if item.status == .open {
             Button {
-                self.closeItem()
+                self.perform { await self.windowState.close(item) }
             } label: {
                 Text(String(localized: "Close", comment: "Close item button"))
             }
@@ -209,7 +208,7 @@ struct ItemDetailView: View {
             .accessibilityIdentifier("ItemDetailView.closeItemButton")
         } else {
             Button {
-                self.reopenItem()
+                self.perform { await self.windowState.reopen(item) }
             } label: {
                 Text(String(localized: "Reopen", comment: "Reopen item button"))
             }
@@ -225,26 +224,10 @@ struct ItemDetailView: View {
         }
     }
 
-    private func closeItem() {
+    private func perform(_ operation: @escaping () async -> Void) {
         self.isProcessing = true
         Task {
-            do {
-                try await self.windowState.closeSelectedItem()
-            } catch {
-                DZErrorLog(error)
-            }
-            self.isProcessing = false
-        }
-    }
-
-    private func reopenItem() {
-        self.isProcessing = true
-        Task {
-            do {
-                try await self.windowState.reopenSelectedItem()
-            } catch {
-                DZErrorLog(error)
-            }
+            await operation()
             self.isProcessing = false
         }
     }

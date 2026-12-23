@@ -32,7 +32,7 @@ struct AttachmentSection: View {
             } else {
                 AttachmentTableView(
                     attachments: self.item.attachments,
-                    attachmentsDirectoryURL: self.attachmentsDirectoryURL,
+                    attachmentsDirectoryURL: self.item.attachmentsDirectoryURL,
                     onOpen: { self.openAttachment(at: $0) },
                     onDelete: { self.deleteAttachments(at: $0) },
                     onRevealInFinder: { self.revealInFinder(at: $0) },
@@ -46,9 +46,16 @@ struct AttachmentSection: View {
             isPresented: self.$showingURLAlert
         ) {
             TextField(
-                String(localized: "https://example.com", comment: "URL placeholder"),
-                text: self.$urlText
+                String(localized: "URL", comment: "Title of the field for the URL to attach"),
+                text: self.$urlText,
+                prompt: Text(verbatim: "https://example.com")
             )
+            .accessibilityLabel(Text(
+                "URL",
+                tableName: "Accessibility",
+                bundle: .main,
+                comment: "Accessibility label for the field that holds the URL to attach"
+            ))
             .accessibilityIdentifier("AttachmentSection.urlTextField")
             Button(String(localized: "Cancel", comment: "Cancel button"), role: .cancel) {
                 self.urlText = ""
@@ -119,30 +126,16 @@ struct AttachmentSection: View {
 
     // MARK: - Helpers
 
-    private func isURL(_ attachment: String) -> Bool {
-        attachment.hasPrefix(CLIConstants.FileConventions.URLScheme.http) || attachment
-            .hasPrefix(CLIConstants.FileConventions.URLScheme.https)
-    }
-
-    /// Returns the URL of the attachments directory for the current item.
-    /// Format: `{item-stem}.attachments/` as sibling to the item file.
-    private var attachmentsDirectoryURL: URL {
-        let itemURL = self.item.filePath
-        let stem = itemURL.deletingPathExtension().lastPathComponent
-        return itemURL.deletingLastPathComponent()
-            .appendingPathComponent(stem + CLIConstants.FileConventions.attachmentDirectorySuffix, isDirectory: true)
-    }
-
     /// Resolves an attachment filename to its full file URL.
     private func attachmentURL(for attachment: String) -> URL {
-        self.attachmentsDirectoryURL.appendingPathComponent(attachment)
+        self.item.attachmentsDirectoryURL.appendingPathComponent(attachment)
     }
 
     // MARK: - Actions
 
     private func openAttachment(at index: Int) {
         let attachment = self.item.attachments[index]
-        if self.isURL(attachment) {
+        if Item.isURL(attachment: attachment) {
             if let url = URL(string: attachment) {
                 NSWorkspace.shared.open(url)
             }
@@ -166,7 +159,7 @@ struct AttachmentSection: View {
 
     private func copyPath(at index: Int) {
         let attachment = self.item.attachments[index]
-        let textToCopy: String = if self.isURL(attachment) {
+        let textToCopy: String = if Item.isURL(attachment: attachment) {
             attachment
         } else {
             self.attachmentURL(for: attachment).path
@@ -178,12 +171,18 @@ struct AttachmentSection: View {
     private func deleteAttachments(at indices: Set<Int>) {
         guard !indices.isEmpty, !self.isProcessing else { return }
 
+        self.perform {
+            try await self.windowState.currentProjectState?.removeAttachments(at: Array(indices), from: self.item)
+        }
+    }
+
+    private func perform(_ operation: @escaping () async throws -> Void) {
         self.isProcessing = true
         Task {
             do {
-                try await self.windowState.currentProjectState?.removeAttachments(at: Array(indices), from: self.item)
+                try await operation()
             } catch {
-                DZErrorLog(error)
+                self.windowState.presentError(error)
             }
             self.isProcessing = false
         }
@@ -201,15 +200,8 @@ struct AttachmentSection: View {
     }
 
     private func addFiles(_ urls: [URL]) {
-        self.isProcessing = true
-        Task {
-            do {
-                let paths = urls.map(\.path)
-                try await self.windowState.currentProjectState?.addAttachments(paths, to: self.item)
-            } catch {
-                DZErrorLog(error)
-            }
-            self.isProcessing = false
+        self.perform {
+            try await self.windowState.currentProjectState?.addAttachments(urls.map(\.path), to: self.item)
         }
     }
 
@@ -233,14 +225,12 @@ struct AttachmentSection: View {
             return
         }
 
-        self.isProcessing = true
-        Task {
-            do {
-                try await self.windowState.currentProjectState?.addAttachment(urlString, to: self.item)
-            } catch {
-                DZErrorLog(error)
-            }
-            self.isProcessing = false
+        self.perform {
+            // The CLI only recognizes lowercase schemes as URLs
+            try await self.windowState.currentProjectState?.addAttachments(
+                [scheme + urlString.dropFirst(scheme.count)],
+                to: self.item
+            )
         }
     }
 }

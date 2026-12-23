@@ -1,0 +1,269 @@
+/* Add button; Add label button */
+"Add" = "Add";
+
+/* Add file attachment menu item */
+"Add File..." = "Add File...";
+
+/* Menu item to add group */
+"Add Group..." = "Add Group...";
+
+/* Menu item to add project */
+"Add Project..." = "Add Project...";
+
+/* Add URL alert title */
+"Add URL" = "Add URL";
+
+/* Add URL attachment menu item */
+"Add URL..." = "Add URL...";
+
+/* All categories filter option */
+"All Categories" = "All Categories";
+
+/* Attachments section header */
+"Attachments" = "Attachments";
+
+/* Author label */
+"Author:" = "Author:";
+
+/* Body section header */
+"Body" = "Body";
+
+/* Cancel button */
+"Cancel" = "Cancel";
+
+/* Attachment error alert title */
+"Cannot Add Attachment" = "Cannot Add Attachment";
+
+/* Add project error alert title */
+"Cannot Add Project" = "Cannot Add Project";
+
+/* Category section header */
+"Category" = "Category";
+
+/* Menu item to check for app updates */
+"Check for Updates…" = "Check for Updates…";
+
+/* Close item button */
+"Close" = "Close";
+
+/* Context menu close item */
+"Close Item" = "Close Item";
+
+/* Closed filter option; Global search scope: closed items */
+"Closed" = "Closed";
+
+/* Empty closed items description */
+"Closed items will appear here." = "Closed items will appear here.";
+
+/* Error when qs fails */
+"Command failed with exit code %d" = "Command failed with exit code %d";
+
+/* Context menu */
+"Copy File Path" = "Copy File Path";
+
+/* Copy ID button tooltip */
+"Copy ID to clipboard" = "Copy ID to clipboard";
+
+/* Context menu */
+"Copy URL" = "Copy URL";
+
+/* Title shown when a project can't be loaded */
+"Couldn’t Load Items" = "Couldn’t Load Items";
+
+/* Create button */
+"Create" = "Create";
+
+/* Empty open items description */
+"Create a new item to get started." = "Create a new item to get started.";
+
+/* Empty templates description */
+"Create a template using File > New Template." = "Create a template using File > New Template.";
+
+/* Tooltip for new item button */
+"Create new item" = "Create new item";
+
+/* Created date label */
+"Created at:" = "Created at:";
+
+/* Context menu; Delete button */
+"Delete" = "Delete";
+
+/* Context menu item to delete multiple attachments */
+"Delete %lld Items" = "Delete %lld Items";
+
+/* Delete confirmation title */
+"Delete Item" = "Delete Item";
+
+/* Context menu delete item */
+"Delete..." = "Delete...";
+
+/* Discard button; Discard changes button */
+"Discard" = "Discard";
+
+/* Unsaved changes alert message */
+"Do you want to save your changes?" = "Do you want to save your changes?";
+
+/* Edit item sheet title */
+"Edit Item" = "Edit Item";
+
+/* Context menu edit item */
+"Edit..." = "Edit...";
+
+/* Add URL alert message */
+"Enter a URL to attach" = "Enter a URL to attach";
+
+/* Title placeholder */
+"Enter title..." = "Enter title...";
+
+/* Sidebar load error alert title */
+"Failed to Load Sidebar" = "Failed to Load Sidebar";
+
+/* Group name text field placeholder */
+"Group Name" = "Group Name";
+
+/* Item ID label */
+"Id:" = "Id:";
+
+/* Error when an item file can't be parsed */
+"Invalid frontmatter in %@" = "Invalid frontmatter in %@";
+
+/* Error when URL format is invalid */
+"Invalid URL format" = "Invalid URL format";
+
+/* Labels section header */
+"Labels" = "Labels";
+
+/* Loading indicator text */
+"Loading items..." = "Loading items...";
+
+/* New category placeholder */
+"New category..." = "New category...";
+
+/* New group sheet title */
+"New Group" = "New Group";
+
+/* New item sheet title */
+"New Item" = "New Item";
+
+/* Menu item to create item */
+"New Item..." = "New Item...";
+
+/* New label placeholder */
+"New label..." = "New label...";
+
+/* New template sheet title */
+"New Template" = "New Template";
+
+/* Menu item to create template */
+"New Template..." = "New Template...";
+
+/* Menu item to create new window */
+"New Window" = "New Window";
+
+/* Empty attachments placeholder */
+"No attachments" = "No attachments";
+
+/* Empty closed items title */
+"No Closed Items" = "No Closed Items";
+
+/* Empty search results description */
+"No items match your search query." = "No items match your search query.";
+
+/* No labels placeholder */
+"No labels yet" = "No labels yet";
+
+/* Empty open items title */
+"No Open Items" = "No Open Items";
+
+/* Empty search results title */
+"No Results" = "No Results";
+
+/* Global search no results message */
+"No results" = "No results";
+
+/* Empty templates title */
+"No Templates" = "No Templates";
+
+/* No category option */
+"None" = "None";
+
+/* Error when folder is not a queuestack project */
+"Not a queuestack project: %@" = "Not a queuestack project: %@";
+
+/* OK button */
+"OK" = "OK";
+
+/* Global search scope: open items; Open filter option */
+"Open" = "Open";
+
+/* Error when project is already in sidebar */
+"Project already added: %@" = "Project already added: %@";
+
+/* Sidebar title */
+"Projects" = "Projects";
+
+/* Quick Look button tooltip */
+"Quick Look" = "Quick Look";
+
+/* Context menu */
+"Remove" = "Remove";
+
+/* Context menu */
+"Rename" = "Rename";
+
+/* Reopen item button */
+"Reopen" = "Reopen";
+
+/* Context menu reopen item */
+"Reopen Item" = "Reopen Item";
+
+/* Context menu */
+"Reveal in Finder" = "Reveal in Finder";
+
+/* Save button */
+"Save" = "Save";
+
+/* Global search placeholder */
+"Search all projects..." = "Search all projects...";
+
+/* Local search placeholder */
+"Search locally..." = "Search locally...";
+
+/* Global search loading indicator */
+"Searching..." = "Searching...";
+
+/* Context menu; Context menu show in Finder */
+"Show in Finder" = "Show in Finder";
+
+/* Title of the alert for a failed operation */
+"Something Went Wrong" = "Something Went Wrong";
+
+/* Global search scope: templates */
+"Template" = "Template";
+
+/* Templates filter option */
+"Templates" = "Templates";
+
+/* Delete confirmation message */
+"The item and its attachments will be moved to the Trash." = "The item and its attachments will be moved to the Trash.";
+
+/* Error when the qs command line tool is not installed */
+"The queuestack CLI was not found at %@" = "The queuestack CLI was not found at %@";
+
+/* Sidebar load error alert message */
+"The sidebar data could not be read. Your projects are safe, but you may need to re-add them." = "The sidebar data could not be read. Your projects are safe, but you may need to re-add them.";
+
+/* Title field label */
+"Title" = "Title";
+
+/* Error when the output of the qs command line tool can't be interpreted */
+"Unexpected response from the queuestack CLI" = "Unexpected response from the queuestack CLI";
+
+/* Author of an item without one */
+"Unknown" = "Unknown";
+
+/* Unsaved changes alert title */
+"Unsaved Changes" = "Unsaved Changes";
+
+/* Title of the field for the URL to attach */
+"URL" = "URL";

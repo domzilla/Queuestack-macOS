@@ -11,8 +11,12 @@ import Foundation
 /// Constants for the queuestack CLI tool (`qs`)
 /// Structure mirrors the CLI command hierarchy
 nonisolated enum CLIConstants {
-    /// Default path to the qs binary
-    static let defaultBinaryPath = "/opt/homebrew/bin/qs"
+    /// Homebrew's locations on Apple silicon and Intel
+    private static let binaryPaths = ["/opt/homebrew/bin/qs", "/usr/local/bin/qs"]
+
+    static var defaultBinaryPath: String {
+        self.binaryPaths.first { FileManager.default.fileExists(atPath: $0) } ?? self.binaryPaths[0]
+    }
 
     // MARK: - File Conventions
 
@@ -26,6 +30,9 @@ nonisolated enum CLIConstants {
 
         /// Queuestack project configuration file name
         static let configFileName = ".queuestack"
+
+        /// Global configuration, relative to the home directory
+        static let globalConfigPath = ".config/queuestack/config"
 
         /// Attachment directory suffix (appended to item stem)
         static let attachmentDirectorySuffix = ".attachments"
@@ -42,13 +49,28 @@ nonisolated enum CLIConstants {
             static let http = "http://"
             static let https = "https://"
         }
+
+        /// Attachments can be markdown files too, so the extension alone doesn't identify an item
+        static func isItemFile(_ path: String) -> Bool {
+            path.hasSuffix(self.markdownExtensionWithDot) && !self.isInsideAttachmentDirectory(path)
+        }
+
+        static func isInsideAttachmentDirectory(_ path: String) -> Bool {
+            "\(path)/".contains("\(self.attachmentDirectorySuffix)/")
+        }
     }
 
     // MARK: - Commands
 
+    /// Everything after it is a value, even if it starts with a dash
+    static let endOfOptions = "--"
+
     /// `qs list` command
     enum List {
         static let command = "list"
+
+        /// Printed instead of the labels or categories if there are none
+        static let emptyMessages = ["No labels found.", "No categories found."]
 
         enum Flag {
             static let open = "--open"
@@ -74,6 +96,8 @@ nonisolated enum CLIConstants {
             /// Returned when no matches found
             static let noMatches: Int32 = 1
         }
+
+        static let noMatchesMessage = "No items found"
     }
 
     /// `qs new` command

@@ -41,7 +41,10 @@ final class AttachmentNSTableView: NSTableView {
         }
     }
 
-    override nonisolated func endPreviewPanelControl(_: QLPreviewPanel!) {
-        // Panel control ended
+    override nonisolated func endPreviewPanelControl(_ panel: QLPreviewPanel!) {
+        MainActor.assumeIsolated {
+            panel.dataSource = nil
+            panel.delegate = nil
+        }
     }
 }

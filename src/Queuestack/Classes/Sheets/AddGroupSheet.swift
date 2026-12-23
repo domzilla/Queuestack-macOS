@@ -12,8 +12,6 @@ struct AddGroupSheet: View {
     @Environment(WindowState.self) private var windowState
     @Environment(\.dismiss) private var dismiss
 
-    let targetGroupID: UUID?
-
     @State private var groupName = ""
     @FocusState private var isNameFocused: Bool
 
@@ -76,7 +74,7 @@ struct AddGroupSheet: View {
         let name = self.groupName.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
 
-        self.windowState.services.projects.addGroup(name: name, toGroupWithID: self.targetGroupID)
+        self.windowState.services.projects.addGroup(name: name)
         self.dismiss()
     }
 }

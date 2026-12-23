@@ -38,7 +38,6 @@ final class MarkdownHighlighter: NSObject, NSTextStorageDelegate {
         self.italicFont = NSFontManager.shared.convert(self.baseFont, toHaveTrait: .italicFontMask)
         self.boldItalicFont = NSFontManager.shared.convert(self.boldFont, toHaveTrait: .italicFontMask)
 
-        // swiftlint:disable force_try
         self.headingPattern = try! NSRegularExpression(pattern: "^(#{1,6})\\s+(.+)$", options: .anchorsMatchLines)
         self.boldItalicPattern = try! NSRegularExpression(pattern: "\\*{3}(.+?)\\*{3}", options: [])
         self.boldPattern = try! NSRegularExpression(pattern: "\\*{2}(.+?)\\*{2}", options: [])
@@ -55,7 +54,6 @@ final class MarkdownHighlighter: NSObject, NSTextStorageDelegate {
         self.orderedListPattern = try! NSRegularExpression(pattern: "^(\\s*\\d+\\.)\\s", options: .anchorsMatchLines)
         self.blockquotePattern = try! NSRegularExpression(pattern: "^(>+)\\s?(.*)$", options: .anchorsMatchLines)
         self.linkPattern = try! NSRegularExpression(pattern: "\\[([^\\]]+)\\]\\(([^)]+)\\)", options: [])
-        // swiftlint:enable force_try
 
         super.init()
     }
@@ -94,78 +92,29 @@ final class MarkdownHighlighter: NSObject, NSTextStorageDelegate {
         self.fencedCodePattern.enumerateMatches(in: text, range: fullRange) { match, _, _ in
             guard let match else { return }
             fencedRanges.append(match.range)
-            // Apply monospace font to the content inside fences
-            if match.numberOfRanges > 1 {
-                let contentRange = match.range(at: 1)
-                textStorage.addAttribute(.font, value: self.baseFont, range: contentRange)
+        }
+
+        func apply(_ pattern: NSRegularExpression, group: Int = 0, _ attributes: [NSAttributedString.Key: Any]) {
+            pattern.enumerateMatches(in: text, range: fullRange) { match, _, _ in
+                guard let match, !self.isInsideFencedCode(match.range, fencedRanges: fencedRanges) else { return }
+                textStorage.addAttributes(attributes, range: match.range(at: group))
             }
         }
 
-        // Headings
-        self.headingPattern.enumerateMatches(in: text, range: fullRange) { match, _, _ in
-            guard let match, !self.isInsideFencedCode(match.range, fencedRanges: fencedRanges) else { return }
-            textStorage.addAttribute(.foregroundColor, value: NSColor.SyntaxHighlighting.heading, range: match.range)
-            textStorage.addAttribute(.font, value: self.boldFont, range: match.range)
-        }
-
-        // Bold italic (before bold and italic to take precedence)
-        self.boldItalicPattern.enumerateMatches(in: text, range: fullRange) { match, _, _ in
-            guard let match, !self.isInsideFencedCode(match.range, fencedRanges: fencedRanges) else { return }
-            textStorage.addAttribute(.foregroundColor, value: NSColor.SyntaxHighlighting.bold, range: match.range)
-            textStorage.addAttribute(.font, value: self.boldItalicFont, range: match.range)
-        }
-
-        // Bold
-        self.boldPattern.enumerateMatches(in: text, range: fullRange) { match, _, _ in
-            guard let match, !self.isInsideFencedCode(match.range, fencedRanges: fencedRanges) else { return }
-            textStorage.addAttribute(.foregroundColor, value: NSColor.SyntaxHighlighting.bold, range: match.range)
-            textStorage.addAttribute(.font, value: self.boldFont, range: match.range)
-        }
-
-        // Italic
-        self.italicPattern.enumerateMatches(in: text, range: fullRange) { match, _, _ in
-            guard let match, !self.isInsideFencedCode(match.range, fencedRanges: fencedRanges) else { return }
-            textStorage.addAttribute(.foregroundColor, value: NSColor.SyntaxHighlighting.italic, range: match.range)
-            textStorage.addAttribute(.font, value: self.italicFont, range: match.range)
-        }
-
-        // Inline code
-        self.inlineCodePattern.enumerateMatches(in: text, range: fullRange) { match, _, _ in
-            guard let match, !self.isInsideFencedCode(match.range, fencedRanges: fencedRanges) else { return }
-            textStorage.addAttribute(.foregroundColor, value: NSColor.SyntaxHighlighting.inlineCode, range: match.range)
-            textStorage.addAttribute(.font, value: self.baseFont, range: match.range)
-        }
-
-        // Unordered list markers
-        self.unorderedListPattern.enumerateMatches(in: text, range: fullRange) { match, _, _ in
-            guard let match, !self.isInsideFencedCode(match.range, fencedRanges: fencedRanges) else { return }
-            let markerRange = match.range(at: 1)
-            textStorage.addAttribute(.foregroundColor, value: NSColor.SyntaxHighlighting.listMarker, range: markerRange)
-        }
-
-        // Ordered list markers
-        self.orderedListPattern.enumerateMatches(in: text, range: fullRange) { match, _, _ in
-            guard let match, !self.isInsideFencedCode(match.range, fencedRanges: fencedRanges) else { return }
-            let markerRange = match.range(at: 1)
-            textStorage.addAttribute(.foregroundColor, value: NSColor.SyntaxHighlighting.listMarker, range: markerRange)
-        }
-
-        // Blockquotes
-        self.blockquotePattern.enumerateMatches(in: text, range: fullRange) { match, _, _ in
-            guard let match, !self.isInsideFencedCode(match.range, fencedRanges: fencedRanges) else { return }
-            textStorage.addAttribute(.foregroundColor, value: NSColor.SyntaxHighlighting.blockquote, range: match.range)
-            textStorage.addAttribute(.font, value: self.italicFont, range: match.range)
-        }
-
-        // Links — color only the URL part
-        self.linkPattern.enumerateMatches(in: text, range: fullRange) { match, _, _ in
-            guard let match, !self.isInsideFencedCode(match.range, fencedRanges: fencedRanges) else { return }
-            if match.numberOfRanges > 2 {
-                let urlRange = match.range(at: 2)
-                textStorage.addAttribute(.foregroundColor, value: NSColor.SyntaxHighlighting.linkURL, range: urlRange)
-                textStorage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: urlRange)
-            }
-        }
+        typealias Colors = NSColor.SyntaxHighlighting
+        apply(self.headingPattern, [.foregroundColor: Colors.heading, .font: self.boldFont])
+        apply(self.boldPattern, [.foregroundColor: Colors.bold, .font: self.boldFont])
+        // After bold, which matches it too
+        apply(self.boldItalicPattern, [.foregroundColor: Colors.bold, .font: self.boldItalicFont])
+        apply(self.italicPattern, [.foregroundColor: Colors.italic, .font: self.italicFont])
+        apply(self.inlineCodePattern, [.foregroundColor: Colors.inlineCode, .font: self.baseFont])
+        apply(self.unorderedListPattern, group: 1, [.foregroundColor: Colors.listMarker])
+        apply(self.orderedListPattern, group: 1, [.foregroundColor: Colors.listMarker])
+        apply(self.blockquotePattern, [.foregroundColor: Colors.blockquote, .font: self.italicFont])
+        apply(self.linkPattern, group: 2, [
+            .foregroundColor: Colors.linkURL,
+            .underlineStyle: NSUnderlineStyle.single.rawValue,
+        ])
 
         textStorage.endEditing()
     }

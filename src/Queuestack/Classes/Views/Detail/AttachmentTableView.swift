@@ -91,6 +91,10 @@ struct AttachmentTableView: NSViewRepresentable {
         }
     }
 
+    static func dismantleNSView(_: NSScrollView, coordinator: Coordinator) {
+        coordinator.releaseQuickLook()
+    }
+
     func makeCoordinator() -> Coordinator {
         Coordinator(
             attachments: self.attachments,
@@ -146,24 +150,19 @@ extension AttachmentTableView {
 
         // MARK: - Helpers
 
-        private func isURL(_ attachment: String) -> Bool {
-            attachment.hasPrefix(CLIConstants.FileConventions.URLScheme.http)
-                || attachment.hasPrefix(CLIConstants.FileConventions.URLScheme.https)
-        }
-
         private func attachmentURL(for attachment: String) -> URL {
             self.attachmentsDirectoryURL.appendingPathComponent(attachment)
         }
 
         private func displayName(for attachment: String) -> String {
-            if self.isURL(attachment) {
+            if Item.isURL(attachment: attachment) {
                 return attachment
             }
             return URL(filePath: attachment).lastPathComponent
         }
 
         private func canQuickLook(_ attachment: String) -> Bool {
-            guard !self.isURL(attachment) else { return false }
+            guard !Item.isURL(attachment: attachment) else { return false }
             let url = self.attachmentURL(for: attachment)
             return FileManager.default.fileExists(atPath: url.path)
         }
@@ -204,6 +203,17 @@ extension AttachmentTableView {
             // Reload and show
             panel.reloadData()
             panel.makeKeyAndOrderFront(nil)
+        }
+
+        /// The panel doesn't retain its data source and delegate, so it must not outlive them
+        func releaseQuickLook() {
+            guard
+                QLPreviewPanel.sharedPreviewPanelExists(),
+                let panel = QLPreviewPanel.shared(),
+                panel.dataSource === self else { return }
+            panel.orderOut(nil)
+            panel.dataSource = nil
+            panel.delegate = nil
         }
 
         func deleteSelected() {
@@ -333,7 +343,7 @@ extension AttachmentTableView {
             guard self.clickedRow >= 0, self.clickedRow < self.attachments.count else { return }
 
             let attachment = self.attachments[self.clickedRow]
-            let isURL = self.isURL(attachment)
+            let isURL = Item.isURL(attachment: attachment)
 
             if !isURL {
                 let revealItem = NSMenuItem(
