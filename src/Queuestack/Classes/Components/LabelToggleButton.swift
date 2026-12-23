@@ -19,6 +19,7 @@ struct LabelToggleButton: View {
             HStack(spacing: 4) {
                 Image(systemName: self.isSelected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(self.isSelected ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
                 Text(self.label)
             }
             .font(.caption)

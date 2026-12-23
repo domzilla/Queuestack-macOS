@@ -92,7 +92,7 @@ struct AttachmentSection: View {
                 } label: {
                     HStack {
                         Image(systemName: "doc")
-                        Text(String(localized: "Add File...", comment: "Add file attachment menu item"))
+                        Text(String(localized: "Add File…", comment: "Add file attachment menu item"))
                     }
                 }
                 .accessibilityIdentifier("AttachmentSection.addFileButton")
@@ -102,7 +102,7 @@ struct AttachmentSection: View {
                 } label: {
                     HStack {
                         Image(systemName: "link")
-                        Text(String(localized: "Add URL...", comment: "Add URL attachment menu item"))
+                        Text(String(localized: "Add URL…", comment: "Add URL attachment menu item"))
                     }
                 }
                 .accessibilityIdentifier("AttachmentSection.addURLButton")

@@ -59,7 +59,7 @@ struct SidebarOutlineView: NSViewRepresentable {
         menu.delegate = context.coordinator
 
         let revealItem = NSMenuItem(
-            title: String(localized: "Reveal in Finder", comment: "Context menu"),
+            title: String(localized: "Show in Finder", comment: "Context menu"),
             action: #selector(Coordinator.revealInFinder(_:)),
             keyEquivalent: ""
         )

@@ -22,7 +22,7 @@ struct CategoryPicker: View {
         }
 
         TextField(
-            String(localized: "New category...", comment: "New category placeholder"),
+            String(localized: "New category…", comment: "New category placeholder"),
             text: self.$newCategoryText
         )
         .textFieldStyle(.roundedBorder)
@@ -53,6 +53,7 @@ struct CategoryPicker: View {
             HStack {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
                 Text(displayLabel)
                     .foregroundStyle(category == nil ? Color.secondary : Color.primary)
                 Spacer()

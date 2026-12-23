@@ -41,7 +41,7 @@ struct EditItemSheet: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 TextField(
-                    String(localized: "Enter title...", comment: "Title placeholder"),
+                    String(localized: "Enter title…", comment: "Title placeholder"),
                     text: self.$title
                 )
                 .textFieldStyle(.roundedBorder)
@@ -94,12 +94,6 @@ struct EditItemSheet: View {
                     self.dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
-                .accessibilityLabel(Text(
-                    "Cancel",
-                    tableName: "Accessibility",
-                    bundle: .main,
-                    comment: "Accessibility label for the Cancel button"
-                ))
                 .accessibilityIdentifier("EditItemSheet.cancelButton")
 
                 Spacer()

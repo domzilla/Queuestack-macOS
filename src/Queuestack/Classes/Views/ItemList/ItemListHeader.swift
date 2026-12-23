@@ -21,7 +21,7 @@ struct ItemListHeader: View {
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 TextField(
-                    String(localized: "Search locally...", comment: "Local search placeholder"),
+                    String(localized: "Search locally…", comment: "Local search placeholder"),
                     text: $windowState.filter.searchQuery
                 )
                 .textFieldStyle(.plain)

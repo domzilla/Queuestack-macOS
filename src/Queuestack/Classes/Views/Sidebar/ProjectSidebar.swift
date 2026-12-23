@@ -181,7 +181,7 @@ struct ProjectSidebar: View {
                     self.showingAddProjectPicker = true
                 } label: {
                     SwiftUI.Label(
-                        String(localized: "Add Project...", comment: "Menu item to add project"),
+                        String(localized: "Add Project…", comment: "Menu item to add project"),
                         systemImage: "folder.badge.plus"
                     )
                 }
@@ -191,7 +191,7 @@ struct ProjectSidebar: View {
                     self.showingAddGroupSheet = true
                 } label: {
                     SwiftUI.Label(
-                        String(localized: "Add Group...", comment: "Menu item to add group"),
+                        String(localized: "Add Group…", comment: "Menu item to add group"),
                         systemImage: "folder.badge.gearshape"
                     )
                 }

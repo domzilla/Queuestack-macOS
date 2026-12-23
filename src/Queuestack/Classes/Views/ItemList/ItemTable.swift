@@ -25,6 +25,12 @@ struct ItemTable: View {
         }
         .listStyle(.inset)
         .alternatingRowBackgrounds(.disabled)
+        .accessibilityLabel(Text(
+            "Items",
+            tableName: "Accessibility",
+            bundle: .main,
+            comment: "Accessibility label for the list of items in the selected project"
+        ))
         .accessibilityIdentifier("ItemTable.itemList")
         .contextMenu(forSelectionType: String.self) { selectedIDs in
             if
@@ -75,7 +81,7 @@ struct ItemTable: View {
                 self.itemToEdit = item
             } label: {
                 SwiftUI.Label(
-                    String(localized: "Edit...", comment: "Context menu edit item"),
+                    String(localized: "Edit…", comment: "Context menu edit item"),
                     systemImage: "pencil"
                 )
             }
@@ -133,7 +139,7 @@ struct ItemTable: View {
             self.itemToDelete = item
         } label: {
             SwiftUI.Label(
-                String(localized: "Delete...", comment: "Context menu delete item"),
+                String(localized: "Delete…", comment: "Context menu delete item"),
                 systemImage: "trash"
             )
         }

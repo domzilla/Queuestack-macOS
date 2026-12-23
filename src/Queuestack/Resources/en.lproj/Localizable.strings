@@ -2,19 +2,19 @@
 "Add" = "Add";
 
 /* Add file attachment menu item */
-"Add File..." = "Add File...";
+"Add File…" = "Add File…";
 
 /* Menu item to add group */
-"Add Group..." = "Add Group...";
+"Add Group…" = "Add Group…";
 
 /* Menu item to add project */
-"Add Project..." = "Add Project...";
+"Add Project…" = "Add Project…";
 
 /* Add URL alert title */
 "Add URL" = "Add URL";
 
 /* Add URL attachment menu item */
-"Add URL..." = "Add URL...";
+"Add URL…" = "Add URL…";
 
 /* All categories filter option */
 "All Categories" = "All Categories";
@@ -104,7 +104,7 @@
 "Delete Item" = "Delete Item";
 
 /* Context menu delete item */
-"Delete..." = "Delete...";
+"Delete…" = "Delete…";
 
 /* Discard button; Discard changes button */
 "Discard" = "Discard";
@@ -116,13 +116,13 @@
 "Edit Item" = "Edit Item";
 
 /* Context menu edit item */
-"Edit..." = "Edit...";
+"Edit…" = "Edit…";
 
 /* Add URL alert message */
 "Enter a URL to attach" = "Enter a URL to attach";
 
 /* Title placeholder */
-"Enter title..." = "Enter title...";
+"Enter title…" = "Enter title…";
 
 /* Sidebar load error alert title */
 "Failed to Load Sidebar" = "Failed to Load Sidebar";
@@ -131,7 +131,7 @@
 "Group Name" = "Group Name";
 
 /* Item ID label */
-"Id:" = "Id:";
+"ID:" = "ID:";
 
 /* Error when an item file can't be parsed */
 "Invalid frontmatter in %@" = "Invalid frontmatter in %@";
@@ -143,10 +143,10 @@
 "Labels" = "Labels";
 
 /* Loading indicator text */
-"Loading items..." = "Loading items...";
+"Loading items…" = "Loading items…";
 
 /* New category placeholder */
-"New category..." = "New category...";
+"New category…" = "New category…";
 
 /* New group sheet title */
 "New Group" = "New Group";
@@ -155,16 +155,16 @@
 "New Item" = "New Item";
 
 /* Menu item to create item */
-"New Item..." = "New Item...";
+"New Item…" = "New Item…";
 
 /* New label placeholder */
-"New label..." = "New label...";
+"New label…" = "New label…";
 
 /* New template sheet title */
 "New Template" = "New Template";
 
 /* Menu item to create template */
-"New Template..." = "New Template...";
+"New Template…" = "New Template…";
 
 /* Menu item to create new window */
 "New Window" = "New Window";
@@ -187,11 +187,8 @@
 /* Empty open items title */
 "No Open Items" = "No Open Items";
 
-/* Empty search results title */
+/* Empty search results title; Global search no results message */
 "No Results" = "No Results";
-
-/* Global search no results message */
-"No results" = "No results";
 
 /* Empty templates title */
 "No Templates" = "No Templates";
@@ -229,20 +226,17 @@
 /* Context menu reopen item */
 "Reopen Item" = "Reopen Item";
 
-/* Context menu */
-"Reveal in Finder" = "Reveal in Finder";
-
 /* Save button */
 "Save" = "Save";
 
 /* Global search placeholder */
-"Search all projects..." = "Search all projects...";
+"Search all projects…" = "Search all projects…";
 
 /* Local search placeholder */
-"Search locally..." = "Search locally...";
+"Search locally…" = "Search locally…";
 
 /* Global search loading indicator */
-"Searching..." = "Searching...";
+"Searching…" = "Searching…";
 
 /* Context menu; Context menu show in Finder */
 "Show in Finder" = "Show in Finder";

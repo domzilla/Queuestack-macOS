@@ -54,7 +54,7 @@ private struct WindowContent: View {
         .searchable(
             text: self.$windowState.globalSearchQuery,
             placement: .sidebar,
-            prompt: String(localized: "Search all projects...", comment: "Global search placeholder")
+            prompt: String(localized: "Search all projects…", comment: "Global search placeholder")
         )
         .task(id: self.searchTaskID) {
             // Debounce: wait 300ms before searching

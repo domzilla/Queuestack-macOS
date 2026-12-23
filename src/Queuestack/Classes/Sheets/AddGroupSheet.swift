@@ -39,12 +39,6 @@ struct AddGroupSheet: View {
                     self.dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
-                .accessibilityLabel(Text(
-                    "Cancel",
-                    tableName: "Accessibility",
-                    bundle: .main,
-                    comment: "Accessibility label for the Cancel button"
-                ))
                 .accessibilityIdentifier("AddGroupSheet.cancelButton")
 
                 Spacer()

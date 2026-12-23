@@ -25,6 +25,13 @@ struct GlobalSearchResultsList: View {
             }
         }
         .listStyle(.sidebar)
+        .accessibilityLabel(Text(
+            "Search results",
+            tableName: "Accessibility",
+            bundle: .main,
+            comment: "Accessibility label for the list of items found in all projects"
+        ))
+        .accessibilityIdentifier("GlobalSearchResultsList.resultsList")
         .safeAreaInset(edge: .top) {
             self.scopePicker
         }
@@ -59,9 +66,16 @@ struct GlobalSearchResultsList: View {
         HStack(spacing: 8) {
             ProgressView()
                 .controlSize(.small)
+                .accessibilityLabel(Text(
+                    "Searching",
+                    tableName: "Accessibility",
+                    bundle: .main,
+                    comment: "Accessibility label for the progress indicator shown while searching all projects"
+                ))
                 .accessibilityIdentifier("GlobalSearchResultsList.searchingProgressView")
-            Text("Searching...", comment: "Global search loading indicator")
+            Text("Searching…", comment: "Global search loading indicator")
                 .foregroundStyle(.secondary)
+                .accessibilityIdentifier("GlobalSearchResultsList.searchingLabel")
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .padding(.vertical, 20)
@@ -75,7 +89,7 @@ struct GlobalSearchResultsList: View {
                 .font(.title2)
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
-            Text("No results", comment: "Global search no results message")
+            Text("No Results", comment: "Global search no results message")
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("GlobalSearchResultsList.noResultsLabel")
         }

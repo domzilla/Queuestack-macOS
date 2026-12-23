@@ -35,7 +35,7 @@ final class AttachmentCellView: NSTableCellView {
         self.eyeButton.translatesAutoresizingMaskIntoConstraints = false
         self.eyeButton.bezelStyle = .accessoryBarAction
         self.eyeButton.setButtonType(.momentaryPushIn)
-        self.eyeButton.image = NSImage(systemSymbolName: "eye", accessibilityDescription: "Quick Look")
+        self.eyeButton.image = NSImage(systemSymbolName: "eye", accessibilityDescription: nil)
         self.eyeButton.imagePosition = .imageOnly
         self.eyeButton.contentTintColor = .secondaryLabelColor
         self.eyeButton.toolTip = String(localized: "Quick Look", comment: "Quick Look button tooltip")

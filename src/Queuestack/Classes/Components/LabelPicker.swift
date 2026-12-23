@@ -40,7 +40,7 @@ struct LabelPicker: View {
 
         HStack {
             TextField(
-                String(localized: "New label...", comment: "New label placeholder"),
+                String(localized: "New label…", comment: "New label placeholder"),
                 text: self.$newLabelText
             )
             .textFieldStyle(.roundedBorder)

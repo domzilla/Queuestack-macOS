@@ -39,14 +39,14 @@ struct QueuestackApp: App {
 
             // Replace default "New Window" (⌘N) with ⇧⌘N
             CommandGroup(replacing: .newItem) {
-                Button(String(localized: "New Item...", comment: "Menu item to create item")) {
+                Button(String(localized: "New Item…", comment: "Menu item to create item")) {
                     self.focusedWindowState?.presentedSheet = .newItem
                 }
                 .keyboardShortcut("n", modifiers: [.command])
                 .disabled(self.focusedWindowState?.selectedProject == nil)
                 .accessibilityIdentifier("QueuestackApp.newItemButton")
 
-                Button(String(localized: "New Template...", comment: "Menu item to create template")) {
+                Button(String(localized: "New Template…", comment: "Menu item to create template")) {
                     self.focusedWindowState?.presentedSheet = .newTemplate
                 }
                 .keyboardShortcut("t", modifiers: [.command, .shift])

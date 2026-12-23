@@ -50,8 +50,14 @@ struct ItemListView: View {
             Spacer()
             ProgressView()
                 .controlSize(.large)
+                .accessibilityLabel(Text(
+                    "Loading items",
+                    tableName: "Accessibility",
+                    bundle: .main,
+                    comment: "Accessibility label for the progress indicator shown while the items are loading"
+                ))
                 .accessibilityIdentifier("ItemListView.loadingProgressView")
-            Text(String(localized: "Loading items...", comment: "Loading indicator text"))
+            Text(String(localized: "Loading items…", comment: "Loading indicator text"))
                 .foregroundStyle(.secondary)
                 .padding(.top, 8)
                 .accessibilityIdentifier("ItemListView.loadingLabel")

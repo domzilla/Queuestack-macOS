@@ -140,7 +140,7 @@ struct ItemDetailView: View {
             // Id and Created at row
             HStack {
                 HStack(spacing: 4) {
-                    Text(String(localized: "Id:", comment: "Item ID label"))
+                    Text(String(localized: "ID:", comment: "Item ID label"))
                         .foregroundStyle(.secondary)
                     Text(item.id)
                         .textSelection(.enabled)
