@@ -3,10 +3,11 @@ id: '261223-1DZQ8XE'
 title: 'qs: Add --remote and --fetch to list and search'
 author: Dominic Rodemer
 created_at: '2026-12-23T13:04:55.499468Z'
-status: open
+status: closed
 labels:
 - feature
 ---
+
 
 Part of master 261223-1DZQSAE. Depends on 261223-1DZQSYS. Repo: `~/GIT/Projects/CLI/queuestack`.
 
