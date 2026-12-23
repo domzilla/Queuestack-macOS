@@ -90,7 +90,7 @@ final class WindowState {
 
     /// The project ID this window is currently watching (for ref-counted cleanup).
     /// Marked nonisolated(unsafe) to allow cleanup in deinit.
-    private nonisolated(unsafe) var watchedProjectID: UUID?
+    @ObservationIgnored private nonisolated(unsafe) var watchedProjectID: UUID?
 
     struct GlobalSearchResult: Identifiable {
         let id = UUID()
