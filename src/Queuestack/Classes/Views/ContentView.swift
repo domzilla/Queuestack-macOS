@@ -11,6 +11,7 @@ import SwiftUI
 struct ContentView: View {
     @Environment(AppServices.self) private var services
     @State private var windowState: WindowState?
+    @SceneStorage("selectedProjectID") private var storedProjectID: String?
 
     var body: some View {
         SwiftUI.Group {
@@ -22,8 +23,13 @@ struct ContentView: View {
         }
         .task {
             if self.windowState == nil {
-                self.windowState = WindowState(services: self.services)
+                let windowState = WindowState(services: self.services)
+                windowState.restoreProjectSelection(id: self.storedProjectID.flatMap(UUID.init(uuidString:)))
+                self.windowState = windowState
             }
+        }
+        .onChange(of: self.windowState?.selectedProjectID) { _, newID in
+            self.storedProjectID = newID?.uuidString
         }
     }
 }

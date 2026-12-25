@@ -188,6 +188,17 @@ final class WindowState {
         self.selectedProjectID = project.id
     }
 
+    /// Call this before the window's views exist, as they only handle later changes
+    func restoreProjectSelection(id: UUID?) {
+        self.selectedProjectID = id
+        guard self.selectedProject != nil else {
+            // The project was removed in the meantime
+            self.selectedProjectID = nil
+            return
+        }
+        self.handleProjectSelectionChange()
+    }
+
     func clearItemSelection() {
         self.selectedItemID = nil
     }
