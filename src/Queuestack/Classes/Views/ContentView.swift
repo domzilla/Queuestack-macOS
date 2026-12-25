@@ -9,9 +9,13 @@
 import SwiftUI
 
 struct ContentView: View {
+    private enum Keys {
+        static let selectedProjectID = "selectedProjectID"
+    }
+
     @Environment(AppServices.self) private var services
     @State private var windowState: WindowState?
-    @SceneStorage("selectedProjectID") private var storedProjectID: String?
+    @SceneStorage(Keys.selectedProjectID) private var storedProjectID: String?
 
     var body: some View {
         SwiftUI.Group {

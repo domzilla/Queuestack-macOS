@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- Windows and tabs now reopen with the project that was selected in them, instead of empty.
+- Fixed windows and tabs reopening empty instead of with their selected project.
 
 ## [1.2.1] - 2026-12-25
 
