@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Added a label filter to the item list, which shows items that have any of the selected labels.
 
+### Fixed
+- New items and templates are no longer hidden from the list by an active filter or search.
+
 ## [1.2.0] - 2026-12-24
 
 ### Added

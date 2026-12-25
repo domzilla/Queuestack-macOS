@@ -414,6 +414,10 @@ final class WindowState {
         if isTemplate {
             self.filter.mode = .templates
         }
+        // Otherwise the new item would be selected, but missing from the list
+        if item.mode == self.filter.mode, !self.filter.matches(item) {
+            self.filter = ItemFilter(mode: self.filter.mode)
+        }
         self.selectedItemID = item.id
     }
 
