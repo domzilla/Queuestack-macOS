@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-25
+
 ### Fixed
 - Fixed windows and tabs reopening empty instead of with their selected project.
 
