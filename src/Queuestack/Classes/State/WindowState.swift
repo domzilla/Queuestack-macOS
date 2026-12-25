@@ -302,8 +302,9 @@ final class WindowState {
     func handleProjectSelectionChange() {
         DZLog("handleProjectSelectionChange: selectedProjectID=\(String(describing: self.selectedProjectID))")
 
-        // Categories belong to a project
+        // Categories and labels belong to a project
         self.filter.category = nil
+        self.filter.labels = []
 
         if let pending = self.pendingItemID {
             self.selectedItemID = pending

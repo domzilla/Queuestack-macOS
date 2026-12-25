@@ -12,6 +12,7 @@ struct ItemFilter: Equatable {
     var mode: FilterMode = .open
     var searchQuery = ""
     var category: String?
+    var labels: Set<String> = []
 
     enum FilterMode: String, CaseIterable {
         case open
@@ -31,6 +32,11 @@ struct ItemFilter: Equatable {
     /// The mode isn't checked, it determines which items to filter in the first place
     func matches(_ item: Item) -> Bool {
         if let category = self.activeCategory, item.category != category {
+            return false
+        }
+
+        // Any of them is enough, as with the CLI's label filter
+        if !self.labels.isEmpty, self.labels.isDisjoint(with: item.labels) {
             return false
         }
 

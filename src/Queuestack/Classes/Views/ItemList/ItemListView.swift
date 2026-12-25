@@ -94,7 +94,9 @@ struct ItemListView: View {
     }
 
     private var isFiltering: Bool {
-        !self.windowState.filter.searchQuery.isEmpty || self.windowState.filter.activeCategory != nil
+        !self.windowState.filter.searchQuery.isEmpty
+            || self.windowState.filter.activeCategory != nil
+            || !self.windowState.filter.labels.isEmpty
     }
 
     private var emptyStateTitle: String {
@@ -128,6 +130,12 @@ struct ItemListView: View {
     private var emptyStateDescription: String {
         if !self.windowState.filter.searchQuery.isEmpty {
             return String(localized: "No items match your search query.", comment: "Empty search results description")
+        }
+        if !self.windowState.filter.labels.isEmpty {
+            return String(
+                localized: "No items match the selected filters.",
+                comment: "Empty list description if a label filter is active, maybe along with a category filter"
+            )
         }
         if let category = self.windowState.filter.activeCategory {
             return String(

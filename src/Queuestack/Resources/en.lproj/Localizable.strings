@@ -19,6 +19,9 @@
 /* All categories filter option */
 "All Categories" = "All Categories";
 
+/* All labels filter option */
+"All Labels" = "All Labels";
+
 /* Attachments section header */
 "Attachments" = "Attachments";
 
@@ -183,6 +186,9 @@
 
 /* Empty list description if a category filter is active */
 "No items in the category “%@”." = "No items in the category “%@”.";
+
+/* Empty list description if a label filter is active, maybe along with a category filter */
+"No items match the selected filters." = "No items match the selected filters.";
 
 /* Empty search results description */
 "No items match your search query." = "No items match your search query.";

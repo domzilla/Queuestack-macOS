@@ -49,6 +49,9 @@
 /* Accessibility label for the list of items in the selected project */
 "Items" = "Items";
 
+/* Accessibility label for the menu that filters the item list by labels */
+"Label filter" = "Label filter";
+
 /* Accessibility label for the progress indicator shown while the items are loading */
 "Loading items" = "Loading items";
 

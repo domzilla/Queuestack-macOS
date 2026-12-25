@@ -18,6 +18,7 @@ struct ItemListHeader: View {
             HStack {
                 self.filterPicker
                 Spacer()
+                self.labelPicker
                 self.categoryPicker
             }
         }
@@ -85,6 +86,45 @@ struct ItemListHeader: View {
                 ?? String(localized: "All Categories", comment: "All categories filter option")
         )
         .accessibilityIdentifier("ItemListHeader.categoryPicker")
+    }
+
+    private var labelPicker: some View {
+        let selectedLabels = self.windowState.filter.labels
+        // Selected labels stay listed even if no item has them anymore
+        let labels = selectedLabels.union(self.windowState.currentProjectState?.labels ?? []).sorted()
+        let isFiltering = !selectedLabels.isEmpty
+
+        return Menu {
+            Button(String(localized: "All Labels", comment: "All labels filter option")) {
+                self.windowState.filter.labels = []
+            }
+            .accessibilityIdentifier("ItemListHeader.allLabelsButton")
+            Divider()
+            ForEach(labels, id: \.self) { label in
+                Toggle(label, isOn: Binding(
+                    get: { self.windowState.filter.labels.contains(label) },
+                    set: { _ in self.windowState.filter.labels.formSymmetricDifference([label]) }
+                ))
+                .accessibilityIdentifier("ItemListHeader.labelOptionToggle")
+            }
+        } label: {
+            Image(systemName: "tag\(isFiltering ? ".fill" : "")")
+                .foregroundStyle(isFiltering ? Color.accentColor : .secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .accessibilityLabel(Text(
+            "Label filter",
+            tableName: "Accessibility",
+            bundle: .main,
+            comment: "Accessibility label for the menu that filters the item list by labels"
+        ))
+        .accessibilityValue(
+            isFiltering
+                ? selectedLabels.sorted().formatted(.list(type: .or))
+                : String(localized: "All Labels", comment: "All labels filter option")
+        )
+        .accessibilityIdentifier("ItemListHeader.labelPicker")
     }
 
     private var searchField: some View {

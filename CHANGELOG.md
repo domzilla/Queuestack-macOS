@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added items that only exist on the git remote to the lists and to global search, marked with a cloud and read-only until you pull them.
 - Added a mark for open items that were closed on the git remote.
 - Added View > Refresh (⌘R) and a toolbar button, which reload the local and remote items of the project.
+- Added a label filter to the item list, which shows items that have any of the selected labels.
 
 ### Changed
 - Redesigned the app icon, including a dedicated look for the Dark, Clear and Tinted icon styles.
