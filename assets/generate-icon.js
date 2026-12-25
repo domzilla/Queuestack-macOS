@@ -16,13 +16,12 @@ const projectIcon = path.join(__dirname, '../src/Queuestack/Resources/Icon.icon'
 const palettes = {
   ocean: {
     tile: ['#43a4e4', '#1a50b8'],
-    disc: ['#3c9ce0', '#1b55bd'],
+    disc: ['#3ccb62', '#1c9a45'],
     text: '#5f88c8',
     back1: ['#f3faff', '#d6eafa'],
     back2: ['#e3f3fc', '#bfddf5'],
     grid: ['#8fdcfb', '#96b8f0'],
     dark: {
-      check: ['#48a9e8', '#1d58c0'],
       front: ['#61b8f0', '#2562c6'],
       back1: ['#4292d2', '#2059ab'],
       back2: ['#3879b4', '#1b4a89'],
@@ -147,8 +146,8 @@ function iconDocument(p) {
     ...perAppearance('fill', fill(p.tile), fill(['#313134', '#121214'])),
     groups: [
       group('Task', [
-        layer('check', white, p.dark.check, white, { glass: false }),
-        layer('disc', p.disc, white, '#3c3c3c'),
+        layer('check', white, white, white, { glass: false }),
+        layer('disc', p.disc, p.disc, '#3c3c3c'),
         layer('title', p.text, white, '#7c7c7c', { glass: false }),
         layer('note', p.text, white, '#7c7c7c', { glass: false, opacity: .55 }),
       ], { shadow: { kind: 'layer-color', opacity: .4 }, ...opaque }),
