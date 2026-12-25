@@ -8,12 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Added a label filter to the item list, which shows items that have any of the selected labels.
+
+## [1.2.0] - 2026-12-24
+
+### Added
 - Accessibility labels and identifiers for the sidebar, item list, item detail, attachment and sheet controls, so VoiceOver announces them correctly.
 - Added window tabs, which open with File > New Tab (⌘T) or the plus button in the tab bar.
 - Added items that only exist on the git remote to the lists and to global search, marked with a cloud and read-only until you pull them.
 - Added a mark for open items that were closed on the git remote.
 - Added View > Refresh (⌘R) and a toolbar button, which reload the local and remote items of the project.
-- Added a label filter to the item list, which shows items that have any of the selected labels.
 
 ### Changed
 - Redesigned the app icon, including a dedicated look for the Dark, Clear and Tinted icon styles.

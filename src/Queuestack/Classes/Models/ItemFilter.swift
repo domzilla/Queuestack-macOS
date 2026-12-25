@@ -27,6 +27,11 @@ struct ItemFilter: Equatable {
         self.mode == .templates ? nil : self.category
     }
 
+    /// Whether anything besides the mode limits the items
+    var isFiltering: Bool {
+        !self.searchQuery.isEmpty || self.activeCategory != nil || !self.labels.isEmpty
+    }
+
     // MARK: Public
 
     /// The mode isn't checked, it determines which items to filter in the first place

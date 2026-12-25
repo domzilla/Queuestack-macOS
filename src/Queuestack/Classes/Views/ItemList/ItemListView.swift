@@ -93,14 +93,8 @@ struct ItemListView: View {
         .accessibilityIdentifier("ItemListView.emptyStateView")
     }
 
-    private var isFiltering: Bool {
-        !self.windowState.filter.searchQuery.isEmpty
-            || self.windowState.filter.activeCategory != nil
-            || !self.windowState.filter.labels.isEmpty
-    }
-
     private var emptyStateTitle: String {
-        if self.isFiltering {
+        if self.windowState.filter.isFiltering {
             return String(localized: "No Results", comment: "Empty search results title")
         }
         switch self.windowState.filter.mode {
@@ -114,7 +108,7 @@ struct ItemListView: View {
     }
 
     private var emptyStateIcon: String {
-        if self.isFiltering {
+        if self.windowState.filter.isFiltering {
             return "magnifyingglass"
         }
         switch self.windowState.filter.mode {
